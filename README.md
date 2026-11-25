@@ -102,8 +102,9 @@ each file lives in exe's `internal/peer/merge.go`.
   the era above), or use + and − under the list. A new tree starts with Era I
   to Era IV, each a column on the paper; a tech placed in a column joins
   that era. Each tree is a JSON file in the Workspace's `Tech Trees` folder
-  (New, Open…, Save, Save As…). A tree not saved yet is kept on the device,
-  so a reload loses nothing.
+  (New, Open…, Save, Save As…). Undo and Redo are buttons beside them, and
+  Control-Z (Command-Z) and Control-Y. A tree not saved yet is kept on the
+  device, so a reload loses nothing.
 - **Tides** — NOAA tide charts. Defaults to Newport Beach, CA (station
   9410580); Today / 3 Days / 7 Days; search any NOAA tide-prediction
   station. Reference stations draw the real 6-minute curve, subordinate

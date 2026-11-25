@@ -29,6 +29,8 @@ svg { display: block; }
    Navigator and the Inspector's switch at the right ---- */
 #bar { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 12px; white-space: nowrap; }
 #bar .sp { flex: 1; }
+#b-undo { margin-left: 12px; }
+body.narrow #b-undo { margin-left: 0; }
 #bar button { display: inline-flex; align-items: center; justify-content: center; gap: 0; }
 #bar button .g { display: none; }
 #bar button.glyph { width: 28px; padding: 0; }
@@ -316,6 +318,8 @@ body.mobile #status { padding-right: 8px; }
   <button class="ghost fw" id="b-open" title="Open a tree"><span class="g"></span><span class="w">Open…</span></button>
   <button class="ghost fw" id="b-save" title="Save the tree"><span class="g"></span><span class="w">Save</span></button>
   <button class="ghost" id="b-saveas"><span class="w">Save As…</span></button>
+  <button class="ghost fw" id="b-undo" disabled><span class="g"></span><span class="w">Undo</span></button>
+  <button class="ghost fw" id="b-redo" disabled><span class="g"></span><span class="w">Redo</span></button>
   <span class="sp"></span>
   <button class="ghost fw" id="b-nav" title="Show or hide the Navigator"><span class="g"></span><span class="w">Navigator</span></button>
   <button class="ghost glyph" id="b-insp" title="Show or hide the Inspector" aria-label="Inspector"><span class="g"></span></button>
@@ -1641,6 +1645,8 @@ const ART = {
   nav: ["................", "................", ".XXXXXXXXXXXXXX.", ".X............X.", ".X.XX....XX...X.", ".X...XXXX.....X.", ".X..XXXXXXXX..X.", ".X..X.XX...X..X.", ".X..X......X..X.", ".X..XXXXXXXX..X.", ".X.......XX...X.", ".X............X.", ".X............X.", ".XXXXXXXXXXXXXX.", "................", "................"],
   new: ["................", "...XXXXXXX......", "...X.....XX.....", "...X.....X.X....", "...X.....XXXX...", "...X........X...", "...X........X...", "...X........X...", "...X........X...", "...X........X...", "...X........X...", "...X........X...", "...X........X...", "...XXXXXXXXXX...", "................", "................"],
   open: ["................", "................", "..XXXX..........", ".X....X.........", ".X.....XXXXXXX..", ".X...........X..", ".X...XXXXXXXXXXX", ".X..X..........X", ".X..X.........X.", ".X.X..........X.", ".X.X.........X..", ".XX..........X..", ".XXXXXXXXXXXXX..", "................", "................", "................"],
+  undo: ["................", "................", "....X...........", "...XX...........", "..XXXXXXXXX.....", ".XXXXXXXXXXXX...", "..XXXXXXXXXXXX..", "...XX......XXX..", "....X.......XX..", "............XX..", "............XX..", "...........XXX..", "......XXXXXXX...", "......XXXXXX....", "................", "................"],
+  redo: ["................", "................", "...........X....", "...........XX...", ".....XXXXXXXXX..", "...XXXXXXXXXXXX.", "..XXXXXXXXXXXX..", "..XXX......XX...", "..XX.......X....", "..XX............", "..XX............", "..XXX...........", "...XXXXXXX......", "....XXXXXX......", "................", "................"],
   save: ["................", ".XXXXXXXXXXXXX..", ".X.X.......X.XX.", ".X.X.......X..X.", ".X.X.......X..X.", ".X.XXXXXXXXX..X.", ".X............X.", ".X.XXXXXXXXXX.X.", ".X.X........X.X.", ".X.X........X.X.", ".X.X........X.X.", ".X.X........X.X.", ".XXXXXXXXXXXXXX.", "................", "................", "................"],
 };
 const ARROWHEAD = ["X...", "XX..", "XXX.", "XXXX", "XXX.", "XX..", "X..."];
@@ -2310,7 +2316,17 @@ function sayTitle() {
   if (IN_DESK) parent.postMessage({ exe: "title", title: t }, location.origin);
   else document.title = "Tech Trees — " + t;
 }
+// Undo and Redo: dim when there is nothing to take back or do again
+const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+function drawUndo() {
+  const u = $("#b-undo"), r = $("#b-redo");
+  u.disabled = !undoStack.length;
+  r.disabled = !redoStack.length;
+  u.title = `Undo (${MAC ? "Command" : "Control"}-Z)`;
+  r.title = `Redo (${MAC ? "Shift-Command-Z" : "Control-Y"})`;
+}
 function render(full) {
+  drawUndo();
   drawPaper(); drawList(); drawInsp(); drawNav(); drawStatus(); sayTitle();
   scrollFlags(view);
   keepDraftSoon();
@@ -2956,6 +2972,8 @@ $("#b-open").addEventListener("click", async () => {
 });
 $("#b-save").addEventListener("click", () => save());
 $("#b-saveas").addEventListener("click", () => openFileDlg("save"));
+$("#b-undo").addEventListener("click", () => undo());
+$("#b-redo").addEventListener("click", () => redo());
 
 // ---- Open… / Save dialog (Paint's, for JSON) -------------------------------------
 const fwrap = $("#fdlg-wrap"), flist = $("#flist"), fname = $("#fdlg-name"), fok = $("#fdlg-ok"), ferr = $("#fdlg-err");
@@ -3183,7 +3201,7 @@ window.addEventListener("resize", () => {
 });
 
 // ---- the bar's glyphs ----------------------------------------------------------
-for (const [id, k] of [["#b-toc", "toc"], ["#b-insp", "insp"], ["#b-nav", "nav"], ["#b-new", "new"], ["#b-open", "open"], ["#b-save", "save"]])
+for (const [id, k] of [["#b-toc", "toc"], ["#b-insp", "insp"], ["#b-nav", "nav"], ["#b-new", "new"], ["#b-open", "open"], ["#b-save", "save"], ["#b-undo", "undo"], ["#b-redo", "redo"]])
   $(id + " .g").innerHTML = glyph(ART[k]);
 
 // ---- desktop window plumbing (the same bridge as the other apps) -----------------
