@@ -2698,6 +2698,7 @@ const lm = platinumMenu(listMenu, {
       if (a === "here") { addTechAt(k.paper); focusName(); }
       else if (a === "undo") undo();
       else if (a === "redo") redo();
+      else if (a === "layout") autoLayout();
       else if (a === "nav") togglePanel("nav");
     } else if (a === "new") { const e = addEra(null); startRename(e.id); }
   },
@@ -2778,6 +2779,7 @@ view.addEventListener("contextmenu", e => {
     { act: "undo", label: "Undo", dis: !undoStack.length },
     { act: "redo", label: "Redo", dis: !redoStack.length },
     "-",
+    { act: "layout", label: "Auto Layout", dis: !doc.nodes.length },
     { act: "nav", label: ui.nav ? "Hide Navigator" : "Show Navigator" },
   ], "Paper");
   lm.at(e.clientX, e.clientY);

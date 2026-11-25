@@ -730,7 +730,7 @@ days.
   target kept in `menuFor`: a tile or a list row (Rename, New Tech After —
   linked, room made — Duplicate, Auto Pick Icon where clef-flash is, Remove
   Links, Delete Tech), an era's folder or its name on the ruler, the bare
-  paper (New Tech Here, Undo, Redo, Navigator), the list's empty part (New
+  paper (New Tech Here, Undo, Redo, Auto Layout, Navigator), the list's empty part (New
   Era). Test: `exe-techtrees-menus-test.js`.
   Auto Layout (`autoLayout`, a toolbar button): columns era by era, a tech
   one right of the furthest tech it needs (longest path in topological
