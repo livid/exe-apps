@@ -731,7 +731,14 @@ days.
   linked, room made — Duplicate, Auto Pick Icon where clef-flash is, Remove
   Links, Delete Tech), an era's folder or its name on the ruler, the bare
   paper (New Tech Here, Undo, Redo, Navigator), the list's empty part (New
-  Era). Test: `exe-techtrees-menus-test.js`. The eras are
+  Era). Test: `exe-techtrees-menus-test.js`.
+  Auto Layout (`autoLayout`, a toolbar button): columns era by era, a tech
+  one right of the furthest tech it needs (longest path in topological
+  order, so every link runs right); rows by four barycentre sweeps and a
+  last left-to-right one, then each tech level with what it needs where the
+  column allows; 180 by 96 from a 36px margin; one undo step. The toolbar
+  turns to glyphs wherever its words overflow (`fitBar`, `.tight`), not only
+  on a phone. Test: `exe-techtrees-layout-test.js`. The eras are
   the list's folders: a click chooses one (`selEra`, shown in the Inspector
   with its name, Move Up/Down and its techs), a double-click or Return
   renames it in its row, a right-click opens its menu (the shared

@@ -37,12 +37,15 @@ body.narrow #b-undo { margin-left: 0; }
 #bar button.glyph .g { display: block; }
 #bar button.glyph .w { display: none; }
 #bar .g svg { fill: currentColor; }
-/* a phone, or a window too narrow for the words: glyphs alone */
-body.narrow #bar { gap: 8px; }
-body.narrow #bar button.fw { width: 28px; padding: 0; }
-body.narrow #bar button.fw .g { display: block; }
-body.narrow #bar button.fw .w { display: none; }
-body.narrow #b-saveas { display: none; }
+/* a phone, or a window too narrow for the words (.tight, measured by
+   fitBar): glyphs alone */
+body.narrow #bar, body.tight #bar { gap: 8px; }
+body.narrow #bar button.fw, body.tight #bar button.fw { width: 28px; padding: 0; }
+body.narrow #bar button.fw .g, body.tight #bar button.fw .g { display: block; }
+body.narrow #bar button.fw .w, body.tight #bar button.fw .w { display: none; }
+body.narrow #b-saveas, body.tight #b-saveas { display: none; }
+#b-layout { margin-left: 12px; }
+body.narrow #b-layout, body.tight #b-layout { margin-left: 0; }
 
 #main { flex: 1; display: flex; min-height: 0; border-top: 1px solid var(--black); position: relative; }
 
@@ -323,6 +326,7 @@ body.mobile #status { padding-right: 8px; }
   <button class="ghost" id="b-saveas"><span class="w">Save As…</span></button>
   <button class="ghost fw" id="b-undo" disabled><span class="g"></span><span class="w">Undo</span></button>
   <button class="ghost fw" id="b-redo" disabled><span class="g"></span><span class="w">Redo</span></button>
+  <button class="ghost fw" id="b-layout" title="Arrange every tech in columns by era and by what it needs"><span class="g"></span><span class="w">Auto Layout</span></button>
   <span class="sp"></span>
   <button class="ghost fw" id="b-nav" title="Show or hide the Navigator"><span class="g"></span><span class="w">Navigator</span></button>
   <button class="ghost glyph" id="b-insp" title="Show or hide the Inspector" aria-label="Inspector"><span class="g"></span></button>
@@ -1650,6 +1654,7 @@ const ART = {
   new: ["................", "...XXXXXXX......", "...X.....XX.....", "...X.....X.X....", "...X.....XXXX...", "...X........X...", "...X........X...", "...X........X...", "...X........X...", "...X........X...", "...X........X...", "...X........X...", "...X........X...", "...XXXXXXXXXX...", "................", "................"],
   open: ["................", "................", "..XXXX..........", ".X....X.........", ".X.....XXXXXXX..", ".X...........X..", ".X...XXXXXXXXXXX", ".X..X..........X", ".X..X.........X.", ".X.X..........X.", ".X.X.........X..", ".XX..........X..", ".XXXXXXXXXXXXX..", "................", "................", "................"],
   undo: ["................", "................", "....X...........", "...XX...........", "..XXXXXXXXX.....", ".XXXXXXXXXXXX...", "..XXXXXXXXXXXX..", "...XX......XXX..", "....X.......XX..", "............XX..", "............XX..", "...........XXX..", "......XXXXXXX...", "......XXXXXX....", "................", "................"],
+  layout: ["................", "................", ".XXXXX....XXXXX.", ".X...X....X...X.", ".X...XXXXXX...X.", ".X...X....X...X.", ".XXXXX....XXXXX.", "...X............", "...X............", "...X......XXXXX.", "...X......X...X.", "...XXXXXXXX...X.", "..........X...X.", "..........XXXXX.", "................", "................"],
   redo: ["................", "................", "...........X....", "...........XX...", ".....XXXXXXXXX..", "...XXXXXXXXXXXX.", "..XXXXXXXXXXXX..", "..XXX......XX...", "..XX.......X....", "..XX............", "..XX............", "..XXX...........", "...XXXXXXX......", "....XXXXXX......", "................", "................"],
   save: ["................", ".XXXXXXXXXXXXX..", ".X.X.......X.XX.", ".X.X.......X..X.", ".X.X.......X..X.", ".X.XXXXXXXXX..X.", ".X............X.", ".X.XXXXXXXXXX.X.", ".X.X........X.X.", ".X.X........X.X.", ".X.X........X.X.", ".X.X........X.X.", ".XXXXXXXXXXXXXX.", "................", "................", "................"],
 };
@@ -3196,6 +3201,86 @@ $("#b-save").addEventListener("click", () => save());
 $("#b-saveas").addEventListener("click", () => openFileDlg("save"));
 $("#b-undo").addEventListener("click", () => undo());
 $("#b-redo").addEventListener("click", () => redo());
+$("#b-layout").addEventListener("click", () => autoLayout());
+
+// ---- Auto Layout -----------------------------------------------------------------
+// Every tech in a column and a row, as a strategy game's tree reads:
+// - columns: the eras one after another, left to right; inside an era a tech
+//   stands one column right of the furthest tech it needs (so every link
+//   runs right), and a tech that needs none starts its era's first column.
+//   A loop in a file written elsewhere is broken where it is met.
+// - rows: each column ordered by where its techs' neighbours stand, sweeping
+//   right and back four times (the usual barycentre way, fewer crossings),
+//   starting from the order the techs had, top to bottom; then a tech takes
+//   the row of the techs it needs where it can, so chains run straight.
+// - places: 180px columns and 96px rows from a 36px margin, as the example's.
+// One step for Undo.
+function autoLayout() {
+  const nodes = doc.nodes;
+  if (!nodes.length) return;
+  const at = new Map(nodes.map(n => [n.id, n]));
+  const pre = new Map(nodes.map(n => [n.id, []])), post = new Map(nodes.map(n => [n.id, []]));
+  for (const l of doc.links) if (at.has(l.from) && at.has(l.to)) { pre.get(l.to).push(l.from); post.get(l.from).push(l.to); }
+  const byPlace = (a, b) => at.get(a).y - at.get(b).y || at.get(a).x - at.get(b).x;
+  // a topological order, the techs that need nothing first, top to bottom
+  const indeg = new Map(nodes.map(n => [n.id, pre.get(n.id).length]));
+  const queue = nodes.map(n => n.id).filter(id => !indeg.get(id)).sort(byPlace), order = [], seen = new Set();
+  while (queue.length) {
+    const id = queue.shift();
+    order.push(id); seen.add(id);
+    for (const t of post.get(id)) { indeg.set(t, indeg.get(t) - 1); if (!indeg.get(t)) queue.push(t); }
+  }
+  for (const n of nodes) if (!seen.has(n.id)) order.push(n.id);
+  // columns, era by era
+  const col = new Map();
+  let base = 0;
+  for (const e of doc.eras) {
+    let top = base - 1;
+    for (const id of order) {
+      if (at.get(id).era !== e.id) continue;
+      let c = base;
+      for (const p of pre.get(id)) if (col.has(p)) c = Math.max(c, col.get(p) + 1);
+      col.set(id, c);
+      top = Math.max(top, c);
+    }
+    if (top >= base) base = top + 1;
+  }
+  for (const n of nodes) if (!col.has(n.id)) col.set(n.id, base); // an era the tree no longer has
+  const cols = [];
+  for (const [id, c] of col) (cols[c] = cols[c] || []).push(id);
+  for (let c = 0; c < cols.length; c++) cols[c] = (cols[c] || []).sort(byPlace);
+  // the order inside each column
+  const rank = new Map();
+  cols.forEach(c => c.forEach((id, i) => rank.set(id, i)));
+  const centre = (id, nb) => { const r = nb.get(id).filter(x => rank.has(x)).map(x => rank.get(x)); return r.length ? r.reduce((a, b) => a + b, 0) / r.length : rank.get(id); };
+  const sortBy = (c, nb) => { const k = new Map(c.map(id => [id, centre(id, nb)])); c.sort((a, b) => k.get(a) - k.get(b) || rank.get(a) - rank.get(b)); c.forEach((id, i) => rank.set(id, i)); };
+  for (let sweep = 0; sweep < 4; sweep++) {
+    for (let c = 1; c < cols.length; c++) sortBy(cols[c], pre);
+    for (let c = cols.length - 2; c >= 0; c--) sortBy(cols[c], post);
+  }
+  // the last sweep reads as the tree does, left to right, so a tech comes
+  // in the order of the techs it needs and its chain can run straight
+  for (let c = 1; c < cols.length; c++) sortBy(cols[c], pre);
+  // rows: as high as the column allows, else level with what the tech needs
+  const row = new Map();
+  for (const c of cols) {
+    let next = 0;
+    for (const id of c) {
+      const ps = pre.get(id).filter(p => row.has(p)).map(p => row.get(p));
+      const want = ps.length ? Math.round(ps.reduce((a, b) => a + b, 0) / ps.length) : next;
+      const r = Math.max(next, want);
+      row.set(id, r);
+      next = r + 1;
+    }
+  }
+  const M = 36, PX = TW + 60, PY = TH + 24;
+  const moved = nodes.filter(n => n.x !== M + col.get(n.id) * PX || n.y !== M + row.get(n.id) * PY).length;
+  if (!moved) { say("The techs are in order already."); return; }
+  change(() => { for (const n of nodes) { n.x = M + col.get(n.id) * PX; n.y = M + row.get(n.id) * PY; } });
+  view.scrollLeft = 0; view.scrollTop = 0;
+  if (sel) revealTech(byId(sel));
+  say(`${moved === 1 ? "One tech" : moved + " techs"} arranged in ${cols.filter(c => c.length).length} columns. Undo puts them back.`);
+}
 
 // ---- Open… / Save dialog (Paint's, for JSON) -------------------------------------
 const fwrap = $("#fdlg-wrap"), flist = $("#flist"), fname = $("#fdlg-name"), fok = $("#fdlg-ok"), ferr = $("#fdlg-err");
@@ -3365,6 +3450,11 @@ function panels() {
   placeNav();
   if (doc) { drawPaper(); drawNav(); scrollFlags(view); }
 }
+function fitBar() {
+  const bar = $("#bar");
+  document.body.classList.remove("tight");
+  if (!document.body.classList.contains("narrow") && bar.scrollWidth > bar.clientWidth + 1) document.body.classList.add("tight");
+}
 function narrowCheck() {
   const was = document.body.classList.contains("narrow");
   const now = MOBILE || window.innerWidth < NARROW_AT;
@@ -3417,13 +3507,14 @@ window.addEventListener("resize", () => {
     const was = document.body.classList.contains("narrow");
     narrowCheck();
     if (was !== document.body.classList.contains("narrow")) panels();
+    fitBar();
     placeNav();
     if (doc) { drawPaper(); drawNav(); scrollFlags(view); }
   });
 });
 
 // ---- the bar's glyphs ----------------------------------------------------------
-for (const [id, k] of [["#b-toc", "toc"], ["#b-insp", "insp"], ["#b-nav", "nav"], ["#b-new", "new"], ["#b-open", "open"], ["#b-save", "save"], ["#b-undo", "undo"], ["#b-redo", "redo"]])
+for (const [id, k] of [["#b-toc", "toc"], ["#b-insp", "insp"], ["#b-nav", "nav"], ["#b-new", "new"], ["#b-open", "open"], ["#b-save", "save"], ["#b-undo", "undo"], ["#b-redo", "redo"], ["#b-layout", "layout"]])
   $(id + " .g").innerHTML = glyph(ART[k]);
 
 // ---- desktop window plumbing (the same bridge as the other apps) -----------------
@@ -3474,6 +3565,7 @@ window.addEventListener("message", async e => {
   if (ui.insp === undefined) ui.insp = !MOBILE;
   if (ui.nav === undefined) ui.nav = false;
   panels();
+  fitBar();
   setTool("arrow");
   const d = readDraft(), arg = Q.get("path");
   if (d && d.sortBy) sortBy = d.sortBy;

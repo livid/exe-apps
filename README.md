@@ -105,22 +105,22 @@ each file lives in exe's `internal/peer/merge.go`.
   column on the paper; a tech placed in a column joins that era. Each tree
   is a JSON file in the Workspace's `Tech Trees` folder (New, Open…, Save,
   Save As…). Undo and Redo are buttons beside them, and Control-Z
-  (Command-Z) and Control-Y. A tree not saved yet is kept on the device, so
+  (Command-Z) and Control-Y. Auto Layout arranges every tech in columns by
+  era and by what each needs. A tree not saved yet is kept on the device, so
   a reload loses nothing. An experiment: when the node's Ollama has
   `clef-flash` (a decision model) and config.json's `services` names Ollama
   (`"ollama": "http://127.0.0.1:11434"`), a tech that still has the default
   picture gets one chosen by the model after the first edit of its name, and
   the Inspector's Auto Pick button asks again for any tech; Undo takes it
-  back.
-- **Tides** — NOAA tide charts. Defaults to Newport Beach, CA (station
-  9410580); Today / 3 Days / 7 Days; search any NOAA tide-prediction
-  station. Reference stations draw the real 6-minute curve, subordinate
-  stations get a cosine fit between highs and lows. Every high and low
-  carries the weather at that hour from Open-Meteo — a 16-pixel condition
-  icon, and the temperature after its clock ("8:33AM · 71°") — and the now
-  label and the hover balloon carry it too; a °C/°F menu beside the search.
-- **World Clock** — opens from the desktop's menubar clock. A list of
-  cities, each with a pixel dial, the local time, and the day and offset
+  back. - **Tides** — NOAA tide charts. Defaults to Newport Beach, CA
+  (station 9410580); Today / 3 Days / 7 Days; search any NOAA
+  tide-prediction station. Reference stations draw the real 6-minute curve,
+  subordinate stations get a cosine fit between highs and lows. Every high
+  and low carries the weather at that hour from Open-Meteo — a 16-pixel
+  condition icon, and the temperature after its clock ("8:33AM · 71°") — and
+  the now label and the hover balloon carry it too; a °C/°F menu beside the
+  search. - **World Clock** — opens from the desktop's menubar clock. A list
+  of cities, each with a pixel dial, the local time, and the day and offset
   against yours ("Tomorrow, +16h"). Search any city to add it (every IANA
   zone's principal city is built in); the × removes it. Defaults to Los
   Angeles, CA; `clocks.json`.
