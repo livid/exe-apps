@@ -108,8 +108,8 @@ each file lives in exe's `internal/peer/merge.go`.
   An experiment: when the node's Ollama has `clef-flash` (a decision model)
   and config.json's `services` names Ollama (`"ollama":
   "http://127.0.0.1:11434"`), a tech that still has the default picture gets
-  one chosen by the model after the first edit of its name; Undo takes it
-  back.
+  one chosen by the model after the first edit of its name, and the
+  Inspector's Auto Pick button asks again for any tech; Undo takes it back.
 - **Tides** — NOAA tide charts. Defaults to Newport Beach, CA (station
   9410580); Today / 3 Days / 7 Days; search any NOAA tide-prediction
   station. Reference stations draw the real 6-minute curve, subordinate

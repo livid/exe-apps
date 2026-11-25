@@ -772,6 +772,10 @@ days.
   `ICON_GROUPS` 1–4, scored era × picture. Asked once a tech, a second after
   its name's typing stops or when the field is left, only while its picture
   is `bulb`; an answer that comes after a hand-chosen picture is dropped.
+  Auto Pick, a row under Icon:, is `autoIcon(id, true)`: any tech, any
+  picture, dim while a call is out. The row shows only where the model is
+  (`body.ai-on`), and the app looks for it, two seconds at most, before it
+  first draws, so the Inspector never moves when the answer comes.
   `keep_alive` 5m: loaded, the model takes about 30 GB on spark. Measured
   2026-11-25: 66 of the 82 Civ III names get their own picture as the app
   asks (44 when each picture's tech is hidden), about 1 s a call loaded and

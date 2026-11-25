@@ -232,6 +232,9 @@ body.insp-off #insp { display: none; }
 #insp .f label, #insp .f .lab { width: 36px; flex: none; text-align: right; }
 #insp .f input[type=text] { flex: 1; min-width: 0; width: 100%; }
 #i-cost { flex: none !important; width: 56px !important; }
+/* Auto Pick: only on a node whose Ollama has clef-flash */
+#insp #i-autorow { display: none; }
+body.ai-on #insp #i-autorow { display: flex; }
 /* a pop-up made of the shared frame round a button in the select's place
    (Activity Monitor's node menu): its picture, then its name */
 .popup.pb { flex: 1; min-width: 0; height: 20px; }
@@ -381,6 +384,7 @@ body.mobile #status { padding-right: 8px; }
       <div class="f"><span class="lab">Era:</span><span class="popup pb" id="i-era-wrap"><button type="button" id="i-era" aria-label="Era" aria-haspopup="listbox" aria-expanded="false"><span class="nm" id="i-era-name"></span></button><span class="well"><i><b></b></i></span></span></div>
       <div class="f"><label for="i-cost">Cost:</label><input type="text" id="i-cost" data-autosave inputmode="numeric" autocomplete="off"></div>
       <div class="f"><span class="lab">Icon:</span><span class="popup pb" id="i-icon-wrap"><button type="button" id="i-icon" aria-label="Icon" aria-haspopup="listbox" aria-expanded="false"><span class="hico" id="i-icon-ico"></span><span class="nm" id="i-icon-name"></span></button><span class="well"><i><b></b></i></span></span></div>
+      <div class="f" id="i-autorow"><span class="lab"></span><button class="ghost" id="i-autopick" title="clef-flash chooses a picture for this tech">Auto Pick</button></div>
       <div class="sep"></div>
       <div class="lh"><span>Needs</span><span class="c" id="needs-c"></span></div>
       <div class="listbox" id="needs"></div>
@@ -2222,6 +2226,7 @@ function drawInsp() {
   $("#i-era-name").textContent = era ? era.name : "";
   $("#i-icon-ico").innerHTML = iconSvg(n.icon, 16);
   $("#i-icon-name").textContent = ICON_NAMES[n.icon] || n.icon;
+  $("#i-autopick").disabled = !!ai.busy;
   const needs = doc.links.filter(l => l.to === n.id).map(l => byId(l.from)).filter(Boolean);
   const leads = doc.links.filter(l => l.from === n.id).map(l => byId(l.to)).filter(Boolean);
   const row = (m, dir) => {
@@ -2722,12 +2727,12 @@ $("#i-name").addEventListener("blur", e => { if (e.target.dataset.id) autoIconSo
 // among each era group's. A picture's score is its era's probability times
 // its own; the best one is set as one step that Undo takes back.
 const AI_MODEL = /^clef-flash(:|$)/;
-const ai = { model: undefined, at: 0, asked: new Set(), timer: 0 };
+const ai = { model: undefined, at: 0, asked: new Set(), timer: 0, busy: null };
 async function aiModel() {
   if (ai.model !== undefined && Date.now() - ai.at < 60000) return ai.model;
   ai.at = Date.now();
   try {
-    const r = await api("/v1/svc/ollama/api/tags");
+    const r = await api("/v1/svc/ollama/api/tags", { signal: AbortSignal.timeout(2000) });
     const d = r.ok ? await r.json() : null;
     const m = d && (d.models || []).find(x => AI_MODEL.test(x.name || x.model || ""));
     ai.model = m ? (m.name || m.model) : null;
@@ -2744,14 +2749,18 @@ const AI_ERAS = {
   industrial: "the industrial age: steam, factories, steel, oil, medicine, electricity, machines, cars, early aircraft and radio",
   modern: "the modern age: computers, electronics, rockets, space, nuclear power, genetics, robots, jets and recycling",
 };
-async function autoIcon(id) {
+async function autoIcon(id, pick) {
   const n = byId(id);
-  if (!n || n.icon !== "bulb" || ai.asked.has(id)) return;
+  if (!n || ai.busy) return;
+  if (!pick && (n.icon !== "bulb" || ai.asked.has(id))) return;
   const name = n.name.trim();
-  if (!name || /^New Tech( \d+)?$/.test(name)) return;
+  if (!name || (!pick && /^New Tech( \d+)?$/.test(name))) return;
   const model = await aiModel();
-  if (!model || ai.asked.has(id)) return;
+  if (!model) { if (pick) say("clef-flash is not in this node’s Ollama now."); return; }
+  if (!pick && ai.asked.has(id)) return;
   ai.asked.add(id);
+  const before = n.icon;
+  ai.busy = id; drawInsp();
   const who = model.replace(/:latest$/, "");
   const era = eraOf(n.era);
   const names = ids => ids.map(x => byId(x)).filter(Boolean).map(x => x.name);
@@ -2778,9 +2787,11 @@ async function autoIcon(id) {
     if (!r.ok) throw new Error(r.status === 404 ? "the model is gone" : "HTTP " + r.status);
     ans = (await r.json()).answers;
   } catch (err) {
+    ai.busy = null; drawInsp();
     say(`${who} did not answer: ${err.message}`);
     return;
   }
+  ai.busy = null;
   let best = null, score = -1;
   for (const g in groups) {
     const pe = ans && ans.era && ans.era.probabilities ? Number(ans.era.probabilities[g]) || 0 : 0;
@@ -2789,10 +2800,12 @@ async function autoIcon(id) {
   }
   const now = byId(id);
   // the person chose a picture meanwhile, or the tech is gone: theirs stands
-  if (!best || !now || now.icon !== "bulb") { if (best) say(""); return; }
+  if (!best || !now || now.icon !== before) { if (best) say(""); drawInsp(); return; }
+  if (best === now.icon) { drawInsp(); say(`${who} keeps ${ICON_NAMES[best]} for ${now.name} (${Math.round(score * 100)}%).`); return; }
   change(() => { now.icon = best; });
   say(`${who} chose ${ICON_NAMES[best]} for ${now.name} (${Math.round(score * 100)}%). Undo takes it back.`);
 }
+$("#i-autopick").addEventListener("click", () => { if (sel) autoIcon(sel, true); });
 $("#i-cost").addEventListener("input", e => {
   const n = byId(e.target.dataset.id);
   if (!n) return;
@@ -3332,6 +3345,7 @@ window.addEventListener("message", async e => {
 
 // ---- go --------------------------------------------------------------------------
 (async () => {
+  document.body.classList.toggle("ai-on", !!(await aiModel()));
   narrowCheck();
   if (ui.toc === undefined) ui.toc = !MOBILE && window.innerWidth >= 900;
   if (ui.insp === undefined) ui.insp = !MOBILE;
