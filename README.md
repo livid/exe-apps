@@ -90,26 +90,28 @@ each file lives in exe's `internal/peer/merge.go`.
   sends the pings and RRDtool keeps and draws them, in SmokePing's file
   layout, so the host needs `rrdtool` (and `fping`, or it falls back on
   `ping`). This folder only shows the pictures; it keeps no app data.
-- **Tech Trees** — a node editor for tech trees like a strategy game's.
-  Each tech is a tile with its picture, name and cost. Drag a tile to move
-  it; drag from its right edge onto another tech to say that tech needs it,
-  and the links find their way round the tiles. A tool column (Arrow, Tech,
+- **Tech Trees** — a node editor for tech trees like a strategy game's. Each
+  tech is a tile with its picture, name and cost. Drag a tile to move it;
+  drag from its right edge onto another tech to say that tech needs it, and
+  the links find their way round the tiles. A tool column (Arrow, Tech,
   Link, Hand, Eraser), a list of the techs by era that folds, an Inspector
   for a tech's name, era, cost, picture and links, and a Navigator that
-  floats over the paper. 91 pictures: one for each of Civilization III's 82
-  techs, which the Icon pop-up names beside each picture, era by era. The eras are the list's folders: right-click one
-  to rename it, add an era after it, move it or delete it (its techs go to
-  the era above), or use + and − under the list. A new tree starts with Era I
-  to Era IV, each a column on the paper; a tech placed in a column joins
-  that era. Each tree is a JSON file in the Workspace's `Tech Trees` folder
-  (New, Open…, Save, Save As…). Undo and Redo are buttons beside them, and
-  Control-Z (Command-Z) and Control-Y. A tree not saved yet is kept on the
-  device, so a reload loses nothing.
-  An experiment: when the node's Ollama has `clef-flash` (a decision model)
-  and config.json's `services` names Ollama (`"ollama":
-  "http://127.0.0.1:11434"`), a tech that still has the default picture gets
-  one chosen by the model after the first edit of its name, and the
-  Inspector's Auto Pick button asks again for any tech; Undo takes it back.
+  floats over the paper. Right-click a tech, the paper or an era for what
+  can be done there. 91 pictures: one for each of Civilization III's 82
+  techs, which the Icon pop-up names beside each picture, era by era. The
+  eras are the list's folders: right-click one to rename it, add an era
+  after it, move it or delete it (its techs go to the era above), or use +
+  and − under the list. A new tree starts with Era I to Era IV, each a
+  column on the paper; a tech placed in a column joins that era. Each tree
+  is a JSON file in the Workspace's `Tech Trees` folder (New, Open…, Save,
+  Save As…). Undo and Redo are buttons beside them, and Control-Z
+  (Command-Z) and Control-Y. A tree not saved yet is kept on the device, so
+  a reload loses nothing. An experiment: when the node's Ollama has
+  `clef-flash` (a decision model) and config.json's `services` names Ollama
+  (`"ollama": "http://127.0.0.1:11434"`), a tech that still has the default
+  picture gets one chosen by the model after the first edit of its name, and
+  the Inspector's Auto Pick button asks again for any tech; Undo takes it
+  back.
 - **Tides** — NOAA tide charts. Defaults to Newport Beach, CA (station
   9410580); Today / 3 Days / 7 Days; search any NOAA tide-prediction
   station. Reference stations draw the real 6-minute curve, subordinate
