@@ -763,3 +763,17 @@ days.
   (New and its save prompt, double-click to place, Save As's Replace) and
   `BUNDLE=<bundle> node exe-techtrees-reload-test.js` (an unsaved edit
   survives the desk's reload of the window).
+  The clef-flash experiment (`autoIcon`): Ollama 0.35.1 or later with
+  `clef-flash` pulled, reached through the daemon's service relay
+  (`/v1/svc/ollama/api/tags`, `/v1/svc/ollama/v1/systemone`), so it is on
+  only where config.json's `services` has `ollama`. A decision call is a
+  state and typed questions; a choice takes at most 26 options, so one call
+  asks five: the era group (`AI_ERAS`) and the best picture in each of
+  `ICON_GROUPS` 1–4, scored era × picture. Asked once a tech, a second after
+  its name's typing stops or when the field is left, only while its picture
+  is `bulb`; an answer that comes after a hand-chosen picture is dropped.
+  `keep_alive` 5m: loaded, the model takes about 30 GB on spark. Measured
+  2026-11-25: 66 of the 82 Civ III names get their own picture as the app
+  asks (44 when each picture's tech is hidden), about 1 s a call loaded and
+  about 40 s from cold. Test with a stand-in Ollama:
+  `SCRATCH_HOME=<home> node ~/tools/playwright/exe-techtrees-autoicon-test.js`.

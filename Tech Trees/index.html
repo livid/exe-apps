@@ -2706,7 +2706,93 @@ $("#i-name").addEventListener("input", e => {
   const n = byId(e.target.dataset.id);
   if (!n) return;
   change(() => { n.name = e.target.value; }, "name:" + n.id);
+  autoIconSoon(n.id);
 });
+$("#i-name").addEventListener("blur", e => { if (e.target.dataset.id) autoIconSoon(e.target.dataset.id, 0); });
+
+// ---- an experiment: clef-flash picks the picture ----------------------------
+// When this node's Ollama has clef-flash (a decision model: a state and typed
+// questions in, probabilities out; POST /v1/systemone), a tech that still
+// has the default picture gets one chosen for it after the first edit of its
+// name: once, a second after the typing stops or when the field is left.
+// Ollama is reached through the daemon's relay, /v1/svc/ollama/…, which a
+// node offers when config.json's `services` names it. A choice question
+// takes at most 26 options and there are 90 pictures, so one request asks
+// five questions: which era's things the tech is like, and the best picture
+// among each era group's. A picture's score is its era's probability times
+// its own; the best one is set as one step that Undo takes back.
+const AI_MODEL = /^clef-flash(:|$)/;
+const ai = { model: undefined, at: 0, asked: new Set(), timer: 0 };
+async function aiModel() {
+  if (ai.model !== undefined && Date.now() - ai.at < 60000) return ai.model;
+  ai.at = Date.now();
+  try {
+    const r = await api("/v1/svc/ollama/api/tags");
+    const d = r.ok ? await r.json() : null;
+    const m = d && (d.models || []).find(x => AI_MODEL.test(x.name || x.model || ""));
+    ai.model = m ? (m.name || m.model) : null;
+  } catch (err) { ai.model = null; }
+  return ai.model;
+}
+function autoIconSoon(id, wait = 1000) {
+  clearTimeout(ai.timer);
+  ai.timer = setTimeout(() => autoIcon(id), wait);
+}
+const AI_ERAS = {
+  ancient: "the ancient world: clay, bronze and stone; early tools, weapons, writing, farming, animals, coins, temples and kings",
+  middle: "the middle ages and the renaissance: churches, castles, knights, clocks, printing, music, gunpowder, early science, banking and voting",
+  industrial: "the industrial age: steam, factories, steel, oil, medicine, electricity, machines, cars, early aircraft and radio",
+  modern: "the modern age: computers, electronics, rockets, space, nuclear power, genetics, robots, jets and recycling",
+};
+async function autoIcon(id) {
+  const n = byId(id);
+  if (!n || n.icon !== "bulb" || ai.asked.has(id)) return;
+  const name = n.name.trim();
+  if (!name || /^New Tech( \d+)?$/.test(name)) return;
+  const model = await aiModel();
+  if (!model || ai.asked.has(id)) return;
+  ai.asked.add(id);
+  const who = model.replace(/:latest$/, "");
+  const era = eraOf(n.era);
+  const names = ids => ids.map(x => byId(x)).filter(Boolean).map(x => x.name);
+  const state = {
+    technology: name,
+    era: era ? era.name : "",
+    needs: names(doc.links.filter(l => l.to === id).map(l => l.from)),
+    leads_to: names(doc.links.filter(l => l.from === id).map(l => l.to)),
+  };
+  const groups = { ancient: ICON_GROUPS[1], middle: ICON_GROUPS[2], industrial: ICON_GROUPS[3], modern: ICON_GROUPS[4] };
+  const questions = {
+    era: { type: "choice", instructions: "Which age's things would best picture this technology on a tile in a strategy game's tech tree?", criteria: AI_ERAS },
+  };
+  for (const g in groups) {
+    const criteria = {};
+    for (const [k, nm, tech] of groups[g]) if (window.TT_ICONS.svg[k]) criteria[k] = tech ? `${nm}, the picture for ${tech}` : nm;
+    questions[g] = { type: "choice", instructions: "Which of these pictures best stands for this technology on its tile?", criteria };
+  }
+  say(`Asking ${who} for a picture for ${name}…`);
+  let ans;
+  try {
+    const r = await api("/v1/svc/ollama/v1/systemone", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model, state, questions, keep_alive: "5m" }) });
+    if (!r.ok) throw new Error(r.status === 404 ? "the model is gone" : "HTTP " + r.status);
+    ans = (await r.json()).answers;
+  } catch (err) {
+    say(`${who} did not answer: ${err.message}`);
+    return;
+  }
+  let best = null, score = -1;
+  for (const g in groups) {
+    const pe = ans && ans.era && ans.era.probabilities ? Number(ans.era.probabilities[g]) || 0 : 0;
+    const pr = ans && ans[g] && ans[g].probabilities || {};
+    for (const k in pr) if (window.TT_ICONS.svg[k] && pe * pr[k] > score) { score = pe * pr[k]; best = k; }
+  }
+  const now = byId(id);
+  // the person chose a picture meanwhile, or the tech is gone: theirs stands
+  if (!best || !now || now.icon !== "bulb") { if (best) say(""); return; }
+  change(() => { now.icon = best; });
+  say(`${who} chose ${ICON_NAMES[best]} for ${now.name} (${Math.round(score * 100)}%). Undo takes it back.`);
+}
 $("#i-cost").addEventListener("input", e => {
   const n = byId(e.target.dataset.id);
   if (!n) return;
