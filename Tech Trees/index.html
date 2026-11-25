@@ -1824,11 +1824,56 @@ function freeSpot(x, y) {
   for (let k = 0; k < 40; k++) { if (!hit(x, y + k * 96)) return [x, y + k * 96]; }
   return [x, y];
 }
-function addTech(x, y, era) {
+function addTech(x, y, era, moves) {
   const s = sel && byId(sel);
   const n = { id: uid("t"), name: freeName("New Tech"), era: era || selEra || (s ? s.era : doc.eras[0].id),
     cost: s ? s.cost : 10, icon: "bulb", x: Math.max(0, snap(x)), y: Math.max(0, snap(y)) };
-  change(() => { doc.nodes.push(n); sel = n.id; selEra = null; });
+  change(() => {
+    for (const [m, mx, my] of moves || []) { m.x = mx; m.y = my; }
+    doc.nodes.push(n); sel = n.id; selEra = null;
+  });
+  return n;
+}
+// A tech placed where it does not fit makes room, as a word typed into a
+// line pushes the rest along. Clicked in a row (beside techs at its height),
+// it takes the row's height, goes after the tech on its left, and every
+// tech right of the click, in every row, moves right just enough: the
+// columns stay together, and the eras' columns follow their techs.
+// Clicked between rows, the techs below the click move down instead.
+// The new tech and the moves are one step for Undo.
+const GAP_X = 36, GAP_Y = 24;
+function makeRoom(p) {
+  const nodes = doc.nodes;
+  let x = Math.max(0, snap(p.x - TW / 2)), y = Math.max(0, snap(p.y - TH / 2));
+  // the tiles it would lie on decide: one at the click's height means a row
+  const hit = nodes.filter(n => x < n.x + TW + 12 && x + TW + 12 > n.x && y < n.y + TH + 12 && y + TH + 12 > n.y);
+  if (!hit.length) return { x, y, moves: [] };
+  const row = hit.filter(n => Math.abs(n.y + TH / 2 - p.y) <= TH / 2);
+  let moves = [];
+  if (row.length) {
+    y = row.reduce((a, b) => Math.abs(b.y + TH / 2 - p.y) < Math.abs(a.y + TH / 2 - p.y) ? b : a).y;
+    const band = n => n.y < y + TH + GAP_Y && n.y + TH + GAP_Y > y;
+    const left = nodes.filter(n => n.x + TW / 2 < p.x && band(n));
+    if (left.length) x = Math.max(x, ...left.map(n => n.x + TW + GAP_X));
+    const right = nodes.filter(n => n.x + TW / 2 >= p.x);
+    const block = right.filter(band);
+    const need = block.length ? Math.max(0, x + TW + GAP_X - Math.min(...block.map(n => n.x))) : 0;
+    if (need) moves = right.map(n => [n, n.x + need, n.y]);
+  } else {
+    const col = n => n.x < x + TW + GAP_X && n.x + TW + GAP_X > x;
+    const above = nodes.filter(n => n.y + TH / 2 < p.y && col(n));
+    if (above.length) y = Math.max(y, ...above.map(n => n.y + TH + GAP_Y));
+    const below = nodes.filter(n => n.y + TH / 2 >= p.y);
+    const block = below.filter(col);
+    const need = block.length ? Math.max(0, y + TH + GAP_Y - Math.min(...block.map(n => n.y))) : 0;
+    if (need) moves = below.map(n => [n, n.x, n.y + need]);
+  }
+  return { x, y, moves };
+}
+function addTechAt(p) {
+  const era = eraAt(p.x), r = makeRoom(p);
+  const n = addTech(r.x, r.y, era, r.moves);
+  if (r.moves.length) say(`${r.moves.length === 1 ? "One tech" : r.moves.length + " techs"} moved to make room. Undo puts them back.`);
   return n;
 }
 function deleteTech(id) {
@@ -2431,7 +2476,7 @@ view.addEventListener("pointerdown", e => {
   } else if (tool === "tech" && !hit) {
     // the press must not take the keyboard back from the Name field
     e.preventDefault();
-    addTech(p.x - TW / 2, p.y - TH / 2, eraAt(p.x));
+    addTechAt(p);
     setTool("arrow");
     focusName();
     return;
@@ -2519,7 +2564,7 @@ view.addEventListener("dblclick", e => {
   if (e.clientY - vr.top < RULER) return;
   const p = toPaper(e), hit = tileAt(p);
   if (hit) { select(hit.id); focusName(); }
-  else { addTech(p.x - TW / 2, p.y - TH / 2, eraAt(p.x)); focusName(); }
+  else { addTechAt(p); focusName(); }
 });
 function focusName() {
   if (document.body.classList.contains("insp-off")) togglePanel("insp", true);

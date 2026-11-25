@@ -719,7 +719,12 @@ days.
   name}], nodes: [{id, name, era, cost, icon, x, y}], links: [{from, to}]}`,
   a link saying that `to` needs `from`; `normalize()` takes any JSON with a
   `nodes` list, fills what is missing, drops links to nothing and keeps
-  fields it does not know. Positions snap to the 12px dot grid. The eras are
+  fields it does not know. Positions snap to the 12px dot grid. A tech
+  placed where it does not fit makes room (`makeRoom`): if a tile it would
+  lie on is at the click's height it is a row, so it goes after the tile on
+  its left and every tech right of the click moves right by just enough for
+  a 36px gap; else everything below the click moves down (24px). One undo
+  step. Test: `exe-techtrees-insert-test.js` (Livid's World layout). The eras are
   the list's folders: a click chooses one (`selEra`, shown in the Inspector
   with its name, Move Up/Down and its techs), a double-click or Return
   renames it in its row, a right-click opens its menu (the shared
