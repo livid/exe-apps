@@ -2663,6 +2663,9 @@ $("#list").addEventListener("keydown", e => {
 });
 
 // a right-click in the list: an era's menu, a tech's, or the list's own
+// The right-click menus, one for each thing: an era (its folder in the list,
+// or its name on the ruler), a tech (its row or its tile), the paper, and the
+// list's empty part. One menu element serves them all.
 const listMenu = $("#list-menu");
 let menuFor = null;
 const lm = platinumMenu(listMenu, {
@@ -2679,14 +2682,25 @@ const lm = platinumMenu(listMenu, {
       else if (a === "fold") foldEra(id);
       else if (a === "delete") deleteEra(id);
     } else if (k.tech) {
-      if (a === "rename") { select(k.tech, true); focusName(); }
-      else if (a === "delete") deleteTech(k.tech);
+      const id = k.tech;
+      if (a === "rename") { select(id, true); focusName(); }
+      else if (a === "after") addTechAfter(id);
+      else if (a === "dup") duplicateTech(id);
+      else if (a === "pick") autoIcon(id, true);
+      else if (a === "unlink") change(() => { doc.links = doc.links.filter(l => l.from !== id && l.to !== id); });
+      else if (a === "delete") deleteTech(id);
+    } else if (k.paper) {
+      if (a === "here") { addTechAt(k.paper); focusName(); }
+      else if (a === "undo") undo();
+      else if (a === "redo") redo();
+      else if (a === "nav") togglePanel("nav");
     } else if (a === "new") { const e = addEra(null); startRename(e.id); }
   },
   // the menu goes away before its pick runs: what it was for stays until
   // the next right-click says another
 });
-function menuRows(items) {
+function menuRows(items, label) {
+  listMenu.setAttribute("aria-label", label);
   listMenu.replaceChildren(...items.map(it => {
     if (it === "-") return platinumMenu.row("-");
     const r = el("div", "dd-item" + (it.dis ? " dis" : ""));
@@ -2696,36 +2710,98 @@ function menuRows(items) {
     return r;
   }));
 }
+function eraMenuAt(id, x, y) {
+  const i = doc.eras.findIndex(e => e.id === id);
+  if (selEra !== id) selectEra(id);
+  menuFor = { era: id };
+  menuRows([
+    { act: "rename", label: "Rename" },
+    { act: "new", label: "New Era" },
+    { act: "tech", label: "Add Tech" },
+    "-",
+    { act: "up", label: "Move Up", dis: i === 0 },
+    { act: "down", label: "Move Down", dis: i === doc.eras.length - 1 },
+    "-",
+    { act: "fold", label: folded.has(id) ? "Expand" : "Collapse" },
+    "-",
+    { act: "delete", label: "Delete Era", dis: doc.eras.length < 2 },
+  ], "Era");
+  lm.at(x, y);
+}
+function techMenuAt(id, x, y) {
+  if (sel !== id) select(id);
+  menuFor = { tech: id };
+  const linked = doc.links.some(l => l.from === id || l.to === id);
+  menuRows([
+    { act: "rename", label: "Rename" },
+    { act: "after", label: "New Tech After" },
+    { act: "dup", label: "Duplicate" },
+    ...(document.body.classList.contains("ai-on") ? [{ act: "pick", label: "Auto Pick Icon", dis: !!ai.busy }] : []),
+    "-",
+    { act: "unlink", label: "Remove Links", dis: !linked },
+    "-",
+    { act: "delete", label: "Delete Tech" },
+  ], "Tech");
+  lm.at(x, y);
+}
 $("#list").addEventListener("contextmenu", e => {
   e.preventDefault();
   if (renaming) endRename(true);
   const row = e.target.closest(".lr");
-  if (row && row.dataset.era) {
-    const id = row.dataset.era, i = doc.eras.findIndex(x => x.id === id);
-    if (selEra !== id) selectEra(id);
-    menuFor = { era: id };
-    menuRows([
-      { act: "rename", label: "Rename" },
-      { act: "new", label: "New Era" },
-      { act: "tech", label: "Add Tech" },
-      "-",
-      { act: "up", label: "Move Up", dis: i === 0 },
-      { act: "down", label: "Move Down", dis: i === doc.eras.length - 1 },
-      "-",
-      { act: "fold", label: folded.has(id) ? "Expand" : "Collapse" },
-      "-",
-      { act: "delete", label: "Delete Era", dis: doc.eras.length < 2 },
-    ]);
-  } else if (row && row.dataset.id) {
-    if (sel !== row.dataset.id) select(row.dataset.id);
-    menuFor = { tech: row.dataset.id };
-    menuRows([{ act: "rename", label: "Rename" }, "-", { act: "delete", label: "Delete Tech" }]);
-  } else {
+  if (row && row.dataset.era) eraMenuAt(row.dataset.era, e.clientX, e.clientY);
+  else if (row && row.dataset.id) techMenuAt(row.dataset.id, e.clientX, e.clientY);
+  else {
     menuFor = { list: true };
-    menuRows([{ act: "new", label: "New Era" }]);
+    menuRows([{ act: "new", label: "New Era" }], "List");
+    lm.at(e.clientX, e.clientY);
   }
+});
+// on the paper: a tile's menu, an era's on the ruler, else the paper's own
+view.addEventListener("contextmenu", e => {
+  const vr = view.getBoundingClientRect();
+  if (e.clientX - vr.left >= view.clientWidth || e.clientY - vr.top >= view.clientHeight) return; // the scroll bars
+  e.preventDefault();
+  if (drag) return;
+  const p = toPaper(e);
+  if (e.clientY - vr.top < RULER) { const id = eraAt(p.x); if (id) eraMenuAt(id, e.clientX, e.clientY); return; }
+  const hit = tileAt(p);
+  if (hit) { techMenuAt(hit.id, e.clientX, e.clientY); return; }
+  menuFor = { paper: { x: p.x, y: p.y } };
+  menuRows([
+    { act: "here", label: "New Tech Here" },
+    "-",
+    { act: "undo", label: "Undo", dis: !undoStack.length },
+    { act: "redo", label: "Redo", dis: !redoStack.length },
+    "-",
+    { act: "nav", label: ui.nav ? "Hide Navigator" : "Show Navigator" },
+  ], "Paper");
   lm.at(e.clientX, e.clientY);
 });
+// New Tech After: a tech to the right of this one that needs it, room made
+// as for a placed tech; the new tech, the link and the moves are one step
+function addTechAfter(id) {
+  const s = byId(id);
+  if (!s) return;
+  const r = makeRoom({ x: s.x + TW + GAP_X + TW / 2, y: s.y + TH / 2 });
+  const n = { id: uid("t"), name: freeName("New Tech"), era: s.era, cost: s.cost, icon: "bulb", x: r.x, y: r.y };
+  change(() => {
+    for (const [m, mx, my] of r.moves) { m.x = mx; m.y = my; }
+    doc.nodes.push(n); doc.links.push({ from: s.id, to: n.id });
+    sel = n.id; selEra = null;
+  });
+  revealTech(n);
+  focusName();
+}
+// Duplicate: the same tech under it, without its links
+function duplicateTech(id) {
+  const s = byId(id);
+  if (!s) return;
+  const [x, y] = freeSpot(s.x, s.y + TH + GAP_Y);
+  const { id: _i, name, x: _x, y: _y, ...rest } = s;
+  const n = { ...rest, id: uid("t"), name: freeName(name + " Copy"), x, y };
+  change(() => { doc.nodes.push(n); sel = n.id; selEra = null; });
+  revealTech(n);
+}
 // a tech made in an era from its menu or the Inspector: under that era's
 // techs, or at the head of its column
 function addTechInEra(id) {

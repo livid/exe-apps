@@ -725,7 +725,13 @@ days.
   its left and every tech right of the click moves right by just enough for
   a 36px gap; else everything below the click moves down (24px). A placed
   tech keeps 24px (`EDGE`) from the paper's left and top edges. One undo
-  step. Test: `exe-techtrees-insert-test.js` (Livid's World layout). The eras are
+  step. Test: `exe-techtrees-insert-test.js` (Livid's World layout).
+  Right-click menus, one `#list-menu` and one `platinumMenu` for all, the
+  target kept in `menuFor`: a tile or a list row (Rename, New Tech After —
+  linked, room made — Duplicate, Auto Pick Icon where clef-flash is, Remove
+  Links, Delete Tech), an era's folder or its name on the ruler, the bare
+  paper (New Tech Here, Undo, Redo, Navigator), the list's empty part (New
+  Era). Test: `exe-techtrees-menus-test.js`. The eras are
   the list's folders: a click chooses one (`selEra`, shown in the Inspector
   with its name, Move Up/Down and its techs), a double-click or Return
   renames it in its row, a right-click opens its menu (the shared
