@@ -90,6 +90,15 @@ each file lives in exe's `internal/peer/merge.go`.
   sends the pings and RRDtool keeps and draws them, in SmokePing's file
   layout, so the host needs `rrdtool` (and `fping`, or it falls back on
   `ping`). This folder only shows the pictures; it keeps no app data.
+- **Tech Trees** — a node editor for tech trees like a strategy game's.
+  Each tech is a tile with its picture, name and cost. Drag a tile to move
+  it; drag from its right edge onto another tech to say that tech needs it,
+  and the links find their way round the tiles. A tool column (Arrow, Tech,
+  Link, Hand, Eraser), a list of the techs by era that folds, an Inspector
+  for a tech's name, era, cost, picture and links, and a Navigator that
+  floats over the paper. Each tree is a JSON file in the Workspace's
+  `Tech Trees` folder (New, Open…, Save, Save As…). A tree not saved yet is
+  kept on the device, so a reload loses nothing.
 - **Tides** — NOAA tide charts. Defaults to Newport Beach, CA (station
   9410580); Today / 3 Days / 7 Days; search any NOAA tide-prediction
   station. Reference stations draw the real 6-minute curve, subordinate

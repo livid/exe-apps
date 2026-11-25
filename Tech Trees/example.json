@@ -1,0 +1,341 @@
+{
+  "format": "tech-tree/1",
+  "title": "Ancient World",
+  "eras": [
+    {
+      "id": "ancient",
+      "name": "Ancient"
+    },
+    {
+      "id": "classical",
+      "name": "Classical"
+    },
+    {
+      "id": "medieval",
+      "name": "Medieval"
+    },
+    {
+      "id": "renaissance",
+      "name": "Renaissance"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "pottery",
+      "name": "Pottery",
+      "era": "ancient",
+      "cost": 20,
+      "icon": "pot",
+      "x": 36,
+      "y": 36
+    },
+    {
+      "id": "animal-husbandry",
+      "name": "Animal Husbandry",
+      "era": "ancient",
+      "cost": 25,
+      "icon": "horse",
+      "x": 36,
+      "y": 228
+    },
+    {
+      "id": "mining",
+      "name": "Mining",
+      "era": "ancient",
+      "cost": 25,
+      "icon": "pick",
+      "x": 36,
+      "y": 420
+    },
+    {
+      "id": "sailing",
+      "name": "Sailing",
+      "era": "ancient",
+      "cost": 30,
+      "icon": "boat",
+      "x": 36,
+      "y": 612
+    },
+    {
+      "id": "writing",
+      "name": "Writing",
+      "era": "ancient",
+      "cost": 50,
+      "icon": "scroll",
+      "x": 216,
+      "y": 36
+    },
+    {
+      "id": "archery",
+      "name": "Archery",
+      "era": "ancient",
+      "cost": 50,
+      "icon": "bow",
+      "x": 216,
+      "y": 228
+    },
+    {
+      "id": "masonry",
+      "name": "Masonry",
+      "era": "ancient",
+      "cost": 55,
+      "icon": "bricks",
+      "x": 216,
+      "y": 324
+    },
+    {
+      "id": "bronze-working",
+      "name": "Bronze Working",
+      "era": "ancient",
+      "cost": 60,
+      "icon": "anvil",
+      "x": 216,
+      "y": 516
+    },
+    {
+      "id": "philosophy",
+      "name": "Philosophy",
+      "era": "classical",
+      "cost": 95,
+      "icon": "lamp",
+      "x": 396,
+      "y": 36
+    },
+    {
+      "id": "currency",
+      "name": "Currency",
+      "era": "classical",
+      "cost": 90,
+      "icon": "coin",
+      "x": 396,
+      "y": 132
+    },
+    {
+      "id": "mathematics",
+      "name": "Mathematics",
+      "era": "classical",
+      "cost": 100,
+      "icon": "dividers",
+      "x": 396,
+      "y": 228
+    },
+    {
+      "id": "horseback-riding",
+      "name": "Horseback Riding",
+      "era": "classical",
+      "cost": 95,
+      "icon": "horseshoe",
+      "x": 396,
+      "y": 324
+    },
+    {
+      "id": "iron-working",
+      "name": "Iron Working",
+      "era": "classical",
+      "cost": 110,
+      "icon": "sword",
+      "x": 396,
+      "y": 516
+    },
+    {
+      "id": "optics",
+      "name": "Optics",
+      "era": "classical",
+      "cost": 100,
+      "icon": "lens",
+      "x": 396,
+      "y": 612
+    },
+    {
+      "id": "theology",
+      "name": "Theology",
+      "era": "classical",
+      "cost": 140,
+      "icon": "bell",
+      "x": 576,
+      "y": 36
+    },
+    {
+      "id": "construction",
+      "name": "Construction",
+      "era": "classical",
+      "cost": 140,
+      "icon": "arch",
+      "x": 576,
+      "y": 324
+    },
+    {
+      "id": "civil-service",
+      "name": "Civil Service",
+      "era": "medieval",
+      "cost": 200,
+      "icon": "seal",
+      "x": 756,
+      "y": 132
+    },
+    {
+      "id": "engineering",
+      "name": "Engineering",
+      "era": "medieval",
+      "cost": 210,
+      "icon": "gear",
+      "x": 756,
+      "y": 324
+    },
+    {
+      "id": "education",
+      "name": "Education",
+      "era": "medieval",
+      "cost": 260,
+      "icon": "book",
+      "x": 936,
+      "y": 36
+    },
+    {
+      "id": "machinery",
+      "name": "Machinery",
+      "era": "medieval",
+      "cost": 270,
+      "icon": "flywheel",
+      "x": 936,
+      "y": 420
+    },
+    {
+      "id": "banking",
+      "name": "Banking",
+      "era": "renaissance",
+      "cost": 340,
+      "icon": "chest",
+      "x": 1116,
+      "y": 132
+    },
+    {
+      "id": "printing-press",
+      "name": "Printing Press",
+      "era": "renaissance",
+      "cost": 350,
+      "icon": "press",
+      "x": 1116,
+      "y": 324
+    },
+    {
+      "id": "navigation",
+      "name": "Navigation",
+      "era": "renaissance",
+      "cost": 360,
+      "icon": "helm",
+      "x": 1116,
+      "y": 612
+    }
+  ],
+  "links": [
+    {
+      "from": "pottery",
+      "to": "writing"
+    },
+    {
+      "from": "animal-husbandry",
+      "to": "archery"
+    },
+    {
+      "from": "mining",
+      "to": "masonry"
+    },
+    {
+      "from": "mining",
+      "to": "bronze-working"
+    },
+    {
+      "from": "writing",
+      "to": "philosophy"
+    },
+    {
+      "from": "writing",
+      "to": "currency"
+    },
+    {
+      "from": "bronze-working",
+      "to": "currency"
+    },
+    {
+      "from": "writing",
+      "to": "mathematics"
+    },
+    {
+      "from": "masonry",
+      "to": "mathematics"
+    },
+    {
+      "from": "animal-husbandry",
+      "to": "horseback-riding"
+    },
+    {
+      "from": "bronze-working",
+      "to": "iron-working"
+    },
+    {
+      "from": "sailing",
+      "to": "optics"
+    },
+    {
+      "from": "philosophy",
+      "to": "theology"
+    },
+    {
+      "from": "masonry",
+      "to": "construction"
+    },
+    {
+      "from": "mathematics",
+      "to": "construction"
+    },
+    {
+      "from": "currency",
+      "to": "civil-service"
+    },
+    {
+      "from": "philosophy",
+      "to": "civil-service"
+    },
+    {
+      "from": "construction",
+      "to": "engineering"
+    },
+    {
+      "from": "iron-working",
+      "to": "engineering"
+    },
+    {
+      "from": "theology",
+      "to": "education"
+    },
+    {
+      "from": "civil-service",
+      "to": "education"
+    },
+    {
+      "from": "engineering",
+      "to": "machinery"
+    },
+    {
+      "from": "education",
+      "to": "banking"
+    },
+    {
+      "from": "currency",
+      "to": "banking"
+    },
+    {
+      "from": "education",
+      "to": "printing-press"
+    },
+    {
+      "from": "machinery",
+      "to": "printing-press"
+    },
+    {
+      "from": "optics",
+      "to": "navigation"
+    }
+  ]
+}

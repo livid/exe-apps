@@ -709,3 +709,38 @@ days.
   changes or the window's width does. Test: `node
   ~/tools/playwright/exe-ping-test.js http://127.0.0.1:7797` on a scratch
   daemon (it adds and removes an address).
+
+- **Tech Trees** — a node editor for strategy-game tech trees. Livid picked
+  it from four mockups (hub thread fa32feaf; sources in
+  `/www/exe-creative/tech-trees-mockups`): A's 120×72 bevelled tiles and
+  MacDraw tool column, B's Inspector, C's Finder list by era (it folds, and
+  each era folds), D's floating Navigator. A tree is a Workspace file,
+  `Tech Trees/<name>.json`: `{format: "tech-tree/1", title, eras: [{id,
+  name}], nodes: [{id, name, era, cost, icon, x, y}], links: [{from, to}]}`,
+  a link saying that `to` needs `from`; `normalize()` takes any JSON with a
+  `nodes` list, fills what is missing, drops links to nothing and keeps
+  fields it does not know. Positions snap to the 12px dot grid. The icons
+  are 32-grid pixel art rasterised from shapes at load (`TT_ICONS`, mockup
+  A's `icons.js` folded in, keys named for what they show), drawn at 16 in
+  the lists. Every colour is in the sheet (lines are bordered boxes, the
+  Navigator is boxes), so the daemon's night needs nothing of the app.
+  `route()` is general: all links into one tech meet on a trunk in the
+  gutter at its left and share one arrow; a run that would cross a tile
+  takes the lane above or under that tile; a tech's way out and each trunk
+  take lanes no other uses; links into a tech to the left go out and round.
+  Every change goes through `change()` (an undo step; typing into one field
+  is one step) and the whole page redraws. The tree on screen, saved or
+  not, is kept in `localStorage` (`exe.techtrees.draft`) and comes back on
+  the next load, since the desk reloads app windows on an update; a clean
+  tree with a file is read from the file again. The corner where the
+  paper's two scroll bars meet is a blank arrow box (Internet Explorer 5.1
+  on Mac OS 9 draws it so, its grow box a row lower in the status bar), a
+  rule on `#view` beside mockup A's two `:corner-present` rules; the shared
+  sheet has no corner rule yet. Tests, on a scratch daemon only (they check
+  the port's owner and write its Workspace):
+  `SCRATCH_HOME=<home> node ~/tools/playwright/exe-techtrees-test.js`
+  (place, type, move, link, a loop refused, erase, undo, save, reload, a bad
+  file, eras, icons, folding, Navigator), `exe-techtrees-files-test.js`
+  (New and its save prompt, double-click to place, Save As's Replace) and
+  `BUNDLE=<bundle> node exe-techtrees-reload-test.js` (an unsaved edit
+  survives the desk's reload of the window).

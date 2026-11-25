@@ -1,0 +1,2162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tech Trees</title>
+<link rel="stylesheet" href="/platinum/tokens.css">
+<link rel="stylesheet" href="/platinum/controls.css">
+<link rel="stylesheet" href="/platinum/scrollbar.css">
+<link rel="stylesheet" href="/platinum/popup.css">
+<link rel="stylesheet" href="/platinum/menu.css">
+<link rel="stylesheet" href="/platinum/dialog.css">
+<style>
+/* Tech Trees: a node editor for tech trees like a strategy game's. Livid
+   picked its parts from four mockups (/www/exe-creative/tech-trees-mockups,
+   hub thread fa32feaf): A's big tiles and tool column, B's Inspector, C's
+   list of the techs by era, folding, and D's Navigator. The colours and
+   faces are /platinum/tokens.css; the button, field, scroll bar, pop-up,
+   menu and dialog are the shared blocks linked above. */
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; font: 12px/1.45 var(--font); color: var(--black); background: var(--g200);
+  user-select: none; -webkit-user-select: none; cursor: default; overflow: hidden;
+  display: flex; flex-direction: column; }
+input { user-select: text; -webkit-user-select: text; }
+svg { display: block; }
+
+/* ---- the file row: the list's switch, New, Open…, Save, Save As…; the
+   Navigator and the Inspector's switch at the right ---- */
+#bar { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 12px; white-space: nowrap; }
+#bar .sp { flex: 1; }
+#bar button { display: inline-flex; align-items: center; justify-content: center; gap: 0; }
+#bar button .g { display: none; }
+#bar button.glyph { width: 28px; padding: 0; }
+#bar button.glyph .g { display: block; }
+#bar button.glyph .w { display: none; }
+#bar .g svg { fill: currentColor; }
+/* a phone, or a window too narrow for the words: glyphs alone */
+body.narrow #bar { gap: 8px; }
+body.narrow #bar button.fw { width: 28px; padding: 0; }
+body.narrow #bar button.fw .g { display: block; }
+body.narrow #bar button.fw .w { display: none; }
+body.narrow #b-saveas { display: none; }
+
+#main { flex: 1; display: flex; min-height: 0; border-top: 1px solid var(--black); position: relative; }
+
+/* ---- the list: the techs by era, as the Finder lists a folder (C) ---- */
+#toc { flex: none; width: 210px; display: flex; flex-direction: column; background: #eee;
+  border-right: 1px solid var(--black); }
+body.toc-off #toc { display: none; }
+/* the Finder's list header (the desk's .fl-head): cells outlined left and
+   right, a #ddd face under white and #aaa; the column the list is sorted
+   by is #666 */
+.fl-head { flex: none; display: flex; height: 20px; border-bottom: 1px solid var(--black); background: #eee; }
+.fl-h { display: flex; flex: none; border-left: 1px solid var(--black); border-right: 1px solid var(--black); }
+.fl-h:first-child { border-left: 0; }
+.fl-hb { flex: 1; min-width: 0; padding: 0 4px 0 6px; line-height: 17px; white-space: nowrap; overflow: hidden;
+  background: #ddd; border: 1px solid; border-color: #fff #aaa #aaa #fff; }
+.fl-h.sorted .fl-hb { background: #666; color: #fff; border-color: #555 #777 #777 #555; }
+.fl-corner { flex: none; width: 15px; display: flex; }
+.fl-corner .fl-hb { padding: 0; }
+#toc-head .h-name { flex: 1; min-width: 0; }
+#toc-head .h-name .fl-hb { padding-left: 24px; }
+#toc-head .h-cost { width: 46px; border-right: 0; }
+#toc-head .h-cost .fl-hb { text-align: right; padding: 0 6px 0 4px; }
+#list { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: scroll; background: #eee; outline: none; }
+.lr { position: relative; display: flex; height: 19px; border-bottom: 1px solid #fff; }
+.lr .c-name { flex: 1; min-width: 0; display: flex; align-items: center; padding-left: 20px; line-height: 18px; }
+.lr.tr .c-name { padding-left: 32px; }
+.lr .c-name .ic { flex: none; }
+.lr .c-name .t { margin-left: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lr .c-cost { flex: none; width: 46px; background: #ddd; text-align: right; padding: 0 6px 0 4px; line-height: 18px;
+  font-variant-numeric: tabular-nums; }
+.lr.er .c-name .t { font-weight: bold; }
+.lr.er .c-cost { color: #777; }
+.lr.sel { background: var(--hl); color: #fff; }
+.lr.sel .c-cost { background: var(--hl); }
+.lr.none { color: #777; padding-left: 32px; line-height: 18px; font-size: 11px; }
+/* the Finder's disclosure triangle (the desk's FL_OPEN / FL_SHUT); its
+   colours said again in the sheet so they have a night */
+.tri { position: absolute; left: 2px; top: 0; width: 16px; height: 18px; }
+.tri svg { position: absolute; left: 3px; top: 3px; }
+.tri [fill="#000"] { fill: #000; }
+.tri [fill="#ccccff"] { fill: #ccccff; }
+.tri [fill="#9999ff"] { fill: #9999ff; }
+.tri [fill="#6666cc"] { fill: #6666cc; }
+.tri [fill="#888"] { fill: #888; }
+.tri [fill="#bbb"] { fill: #bbb; }
+
+/* ---- the tool column, MacDraw's (A): one tool a cell, the one in use
+   held down. It stands on the paper's edge, so it stays when the list
+   folds away ---- */
+#tools { flex: none; width: 33px; background: var(--g300); border-right: 1px solid var(--black);
+  display: flex; flex-direction: column; }
+button.tool { appearance: none; position: relative; flex: none; width: 100%; height: 29px; margin: 0; padding: 0;
+  border: 0; border-bottom: 1px solid var(--black); border-radius: 0; background: var(--g300);
+  display: flex; align-items: center; justify-content: center; color: var(--black); font: inherit; }
+button.tool::before { content: ""; position: absolute; inset: 0; box-sizing: border-box;
+  border: 1px solid; border-color: #fff #999 #999 #fff; }
+button.tool svg { position: relative; fill: currentColor; }
+button.tool.on { background: #888; color: #fff; }
+button.tool.on::before { border-color: #666 #aaa #aaa #666; }
+button.tool:focus { outline: none; }
+button.tool:focus-visible::after { content: ""; position: absolute; inset: 2px; box-sizing: border-box; border: 2px solid #9999fe; }
+
+/* ---- the paper: it scrolls both ways under a ruler that names the eras ---- */
+#stage { flex: 1; min-width: 0; position: relative; }
+#view { position: absolute; inset: 0; overflow: scroll; background: #fff; outline: none; touch-action: none; }
+/* both bars: the corner square sits under the last arrows, and each last
+   arrow keeps its far line there, as the desk's window bodies have it (the
+   shared sheet has no rule for the corner yet) */
+#view:where(:root:not([data-skin="cde"]) *)::-webkit-scrollbar-button:vertical:end:increment:enabled:corner-present { height: 15px; border-bottom: 1px solid var(--black); }
+#view:where(:root:not([data-skin="cde"]) *)::-webkit-scrollbar-button:horizontal:end:increment:enabled:corner-present { width: 15px; border-right: 1px solid var(--black); }
+/* the square where the two bars meet is an arrow box with no arrow, as
+   Internet Explorer 5.1 draws it on Mac OS 9 (its grow box is a row lower,
+   in the status bar, as ours is): the arrows' #ddd face and their white
+   and #bbb bevel, inside the lines of the two bars */
+#view:where(:root:not([data-skin="cde"]) *)::-webkit-scrollbar-corner { background: #ddd;
+  box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #bbb; }
+#ruler { position: sticky; top: 0; z-index: 5; height: 18px; background: #fff; border-bottom: 1px solid var(--black); }
+#ruler .era { position: absolute; top: 0; height: 17px; }
+#ruler .era + .era { border-left: 1px solid var(--g700); }
+#ruler .era .nm { display: block; padding: 0 6px; font-size: 11px; line-height: 17px; color: #555;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ruler .tk { position: absolute; bottom: 0; height: 3px; border-left: 1px solid var(--g600); }
+#ruler .tk.long { height: 5px; border-left-color: var(--g700); }
+#paper { position: relative;
+  background: #fff url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" shape-rendering="crispEdges"><rect width="1" height="1" fill="%23ccc"/></svg>') 0 0 / 12px 12px; }
+.eline { position: absolute; top: 0; bottom: 0; border-left: 1px dotted var(--g600); }
+#empty { position: absolute; left: 24px; top: 24px; color: #777; font-size: 11px; pointer-events: none; }
+
+/* a link: 1px rules, one box a run, and a 4 by 7 arrowhead at the tech
+   that needs it; the selected tech's links in the highlight */
+.ln { position: absolute; pointer-events: none; }
+.ln.h { height: 0; border-top: 1px solid var(--black); }
+.ln.v { width: 0; border-left: 1px solid var(--black); }
+.ln.on { border-color: var(--hl); }
+.ln.h.on { border-top-width: 2px; }
+.ln.v.on { border-left-width: 2px; }
+.ah { position: absolute; width: 4px; height: 7px; pointer-events: none; }
+.ah svg { fill: var(--black); }
+.ah.on svg { fill: var(--hl); }
+.ah .geo { display: none; }
+@media (min-resolution: 1.01dppx) and (max-resolution: 1.99dppx) {
+  .ah .px { display: none; } .ah .geo { display: block; }
+}
+
+/* a tech: a bevelled Platinum tile, its icon over its name over its cost (A) */
+.tech { position: absolute; width: 120px; height: 72px; background: var(--g300); border: 1px solid var(--black); }
+.tech::before { content: ""; position: absolute; inset: 0; box-sizing: border-box;
+  border: 1px solid; border-color: #fff #999 #999 #fff; }
+.tech .ico { position: absolute; left: 43px; top: 5px; }
+.tech .nm { position: absolute; left: 4px; right: 4px; top: 39px; text-align: center;
+  font-size: 12px; line-height: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tech .nm span { padding: 0 3px; }
+.tech .cost { position: absolute; left: 0; right: 0; top: 54px; text-align: center;
+  font-size: 10px; line-height: 12px; color: #555; white-space: nowrap; }
+.tech .cost svg { display: inline-block; vertical-align: -1px; margin-right: 3px; fill: #777; }
+/* the drop a dragged link would make: the desk's look for a drop target,
+   the icon darkened and the name on the highlight, a 2px ring */
+.tech.drop .ico { filter: brightness(.55) saturate(1.3); }
+.tech.drop .nm span { background: var(--hl); color: #fff; }
+.tech.drop::after { content: ""; position: absolute; inset: 1px; box-sizing: border-box; border: 2px solid var(--hl); }
+/* MacDraw's selection: a black handle on each corner, and the port at the
+   right edge that a link is dragged from */
+.hdl { position: absolute; width: 5px; height: 5px; background: var(--black); z-index: 3; pointer-events: none; }
+.port { position: absolute; width: 9px; height: 9px; z-index: 3; background: #fff; border: 1px solid var(--black);
+  pointer-events: none; }
+.port i { position: absolute; left: 2px; top: 2px; width: 3px; height: 3px; background: var(--black); }
+.port.on { background: var(--hl); }
+#band { position: absolute; left: 0; top: 0; overflow: visible; z-index: 4; pointer-events: none; }
+#band line { stroke: var(--black); stroke-width: 1; stroke-dasharray: 3 2; }
+
+/* ---- the Navigator (D): a Mac OS 9 floating window over the paper, the
+   whole tree in small and the part in view ---- */
+.pal { position: absolute; z-index: 6; background: var(--g300); border: 1px solid var(--black);
+  box-shadow: 1px 1px 0 var(--black); width: 186px; }
+.pal[hidden] { display: none; }
+.pbar { position: relative; height: 13px; display: flex; align-items: center; gap: 3px; padding: 0 2px;
+  background: var(--g400); border-bottom: 1px solid var(--black); touch-action: none; }
+.pbar .pt { flex: none; font-size: 10px; font-weight: bold; line-height: 11px; padding: 0 2px; }
+.stripes { flex: 1; min-width: 6px; height: 8px; display: flex; flex-direction: column; }
+.stripes i { display: block; height: 2px; border-top: 1px solid #fff; border-bottom: 1px solid #777; }
+button.cbox { appearance: none; flex: none; width: 11px; height: 11px; margin: 0; padding: 0; position: relative;
+  background: transparent; border: 0; border-radius: 0;
+  border-top: 1px solid var(--g700); border-left: 1px solid var(--g700);
+  border-bottom: 1px solid #fff; border-right: 1px solid #fff; }
+button.cbox i { position: absolute; inset: 0; border: 1px solid var(--black); }
+button.cbox b { position: absolute; inset: 0; background: var(--g300);
+  border-top: 1px solid #fff; border-left: 1px solid #fff;
+  border-bottom: 1px solid var(--g700); border-right: 1px solid var(--g700); }
+button.cbox:active b { background: var(--g600); }
+button.cbox:focus { outline: none; }
+.pbody { position: relative; padding: 7px 8px 8px; border-top: 1px solid #fff; border-left: 1px solid #fff;
+  box-shadow: inset -1px -1px 0 var(--g600); }
+.map { position: relative; background: #fff; border: 1px solid var(--black); overflow: hidden; touch-action: none;
+  box-shadow: -1px -1px 0 var(--g600), -1px 0 0 var(--g600), 0 -1px 0 var(--g600), 1px 1px 0 #fff, 1px 0 0 #fff, 0 1px 0 #fff; }
+.map .mb { position: absolute; top: 0; bottom: 0; }
+.map .mb.alt { background: var(--g200); }
+.map .ml { position: absolute; border: 0 solid var(--g500); }
+.map .mc { position: absolute; background: var(--g700); }
+.map .mc.sel { background: var(--hl); }
+.map .mv { position: absolute; border: 1px solid var(--red); }
+
+/* ---- the Inspector (B): the selected tech, to read and to change ---- */
+#insp { flex: none; width: 216px; border-left: 1px solid var(--black); background: var(--g200);
+  display: flex; flex-direction: column; padding: 10px 12px 12px; min-height: 0; }
+body.insp-off #insp { display: none; }
+#i-body[hidden], #i-none[hidden] { display: none !important; }
+#i-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#i-none { flex: 1; color: #777; font-size: 11px; line-height: 14px; padding-top: 2px; }
+.ih { display: flex; align-items: center; gap: 8px; height: 32px; flex: none; }
+.ih .well { flex: none; width: 20px; height: 20px; padding: 1px;
+  border: 1px solid; border-color: #999 #fff #fff #999; background: var(--g200); }
+.ih .t { min-width: 0; line-height: 15px; }
+.ih .t b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ih .t span { display: block; font-size: 11px; color: #555; white-space: nowrap; }
+.sep { flex: none; height: 2px; margin: 10px 0; border-top: 1px solid var(--g600); border-bottom: 1px solid #fff; }
+#insp .f { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex: none; }
+#insp .f label, #insp .f .lab { width: 36px; flex: none; text-align: right; }
+#insp .f input[type=text] { flex: 1; min-width: 0; width: 100%; }
+#i-cost { flex: none !important; width: 56px !important; }
+/* a pop-up made of the shared frame round a button in the select's place
+   (Activity Monitor's node menu): its picture, then its name */
+.popup.pb { flex: 1; min-width: 0; height: 20px; }
+.popup.pb .well b { background-position: 4px 3px; }
+.popup.pb button { position: absolute; inset: 0; width: 100%; height: 100%; appearance: none;
+  display: flex; align-items: center; gap: 6px; background: transparent; border: 0; border-radius: 0;
+  padding: 0 27px 0 6px; margin: 0; color: #000; font: 12px/17px var(--font); text-align: left; }
+.popup.pb button:focus { outline: none; }
+.popup.pb .nm { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hico { flex: none; width: 16px; height: 16px; }
+.hico svg, .dd-ico svg, .lrow .ic svg, .lr .ic svg { width: 16px; height: 16px; }
+/* the icons are 32-grid art at half size; between 1x and 2x a half pixel
+   smears, so there they are drawn as geometry (Activity Monitor's rule) */
+@media (min-resolution: 1.01dppx) and (max-resolution: 1.99dppx) {
+  .hico svg, .dd-ico svg, .lrow .ic svg, .lr .ic svg { shape-rendering: geometricPrecision; }
+}
+.lh { display: flex; align-items: baseline; margin: 0 0 4px; flex: none; }
+.lh .c { margin-left: auto; font-size: 10px; color: #777; }
+.listbox { background: #fff; border: 1px solid var(--black); overflow-y: auto; overflow-x: hidden;
+  box-shadow: -1px -1px 0 var(--g600), -1px 0 0 var(--g600), 0 -1px 0 var(--g600),
+    1px 1px 0 #fff, 1px 0 0 #fff, 0 1px 0 #fff; }
+.lrow { display: flex; align-items: center; gap: 6px; height: 23px; padding: 0 3px 0 4px; border-bottom: 1px solid #eee; }
+.lrow .ic { flex: none; }
+.lrow .n { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lrow .e { flex: none; font-size: 10px; color: #777; }
+.lrow button { flex: none; }
+.hint { padding: 5px 6px; font-size: 11px; line-height: 14px; color: #777; }
+#needs { flex: 4; min-height: 46px; margin-bottom: 8px; }
+#leads { flex: 3; min-height: 46px; margin-bottom: 12px; }
+.ifoot { flex: none; display: flex; gap: 12px; justify-content: flex-end; }
+
+/* a phone, or a window too narrow for three panes: the list and the
+   Inspector stand over the paper, each against its own edge */
+body.narrow #toc { position: absolute; left: 0; top: 0; bottom: 0; z-index: 8; }
+body.narrow #insp { position: absolute; right: 0; top: 0; bottom: 0; z-index: 8; }
+
+/* 15px total (1px border + 14px face), the status bar of every app: the
+   15px grow tile at bottom:0 puts its black top row on this border-top */
+#status { flex: none; display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--black);
+  background: var(--g300); font-size: 11px; color: #333; padding: 0 20px 0 8px; height: 15px;
+  box-shadow: inset 1px 1px 0 rgba(255,255,255,.6), inset -1px -1px 0 #aaa; overflow: clip; white-space: nowrap; }
+#st-left { flex: none; }
+#st-hint { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #555; }
+#st-right { flex: none; }
+#st-right.err { color: #7a1010; }
+body.mobile #status { padding-right: 8px; }
+#grow { position: fixed; right: 0; bottom: 0; width: 15px; height: 15px; touch-action: none; z-index: 7; }
+
+/* ---- dialogs: the shared veil and panel; what is the app's own ---- */
+.dlg .dlg-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.dlg .dlg-note { font-size: 10px; color: #555; margin: 0 0 8px; }
+.dlg .dlg-err { font-size: 10px; color: #7a1010; margin-top: 4px; min-height: 14px; }
+.dlg p { margin: 0; line-height: 16px; }
+#fdlg { width: 326px; }
+#fdlg h2 { margin-bottom: 2px; }
+#fdlg .dlg-row label { width: 54px; flex: none; }
+#fdlg input[type=text] { flex: 1; min-width: 0; width: auto; }
+#flist { height: 146px; margin-bottom: 10px; }
+.frow { display: flex; align-items: center; gap: 8px; height: 18px; padding: 0 6px; }
+.frow .fn { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.frow .fm { flex: none; font-size: 10px; color: #777; }
+.frow.sel { background: var(--hl); color: #fff; }
+.frow.sel .fm { color: #fff; }
+.frow.muted { color: #777; }
+#ask { width: 360px; }
+#ask .body { display: flex; gap: 12px; }
+#ask .body svg { flex: none; }
+#edlg { width: 340px; }
+#elist { height: 170px; margin-bottom: 8px; padding: 4px 0; }
+.erow { display: flex; align-items: center; gap: 6px; padding: 2px 6px; }
+.erow input[type=text] { flex: 1; min-width: 0; width: auto; }
+.erow .n { flex: none; width: 16px; text-align: right; color: #777; font-size: 10px; }
+#edlg .dlg-note { margin: 0; }
+</style>
+</head>
+<body>
+
+<div id="bar">
+  <button class="ghost glyph" id="b-toc" title="Show or hide the list of techs" aria-label="List of techs"><span class="g"></span></button>
+  <button class="ghost fw" id="b-new" title="New tree"><span class="g"></span><span class="w">New</span></button>
+  <button class="ghost fw" id="b-open" title="Open a tree"><span class="g"></span><span class="w">Open…</span></button>
+  <button class="ghost fw" id="b-save" title="Save the tree"><span class="g"></span><span class="w">Save</span></button>
+  <button class="ghost" id="b-saveas"><span class="w">Save As…</span></button>
+  <span class="sp"></span>
+  <button class="ghost fw" id="b-nav" title="Show or hide the Navigator"><span class="g"></span><span class="w">Navigator</span></button>
+  <button class="ghost glyph" id="b-insp" title="Show or hide the Inspector" aria-label="Inspector"><span class="g"></span></button>
+</div>
+
+<div id="main">
+  <div id="toc">
+    <div class="fl-head" id="toc-head">
+      <div class="fl-h h-name" data-sort="name"><div class="fl-hb">Name</div></div>
+      <div class="fl-h h-cost" data-sort="cost"><div class="fl-hb">Cost</div></div>
+      <div class="fl-corner"><div class="fl-hb"></div></div>
+    </div>
+    <div id="list" tabindex="0" role="tree" aria-label="Techs by era"></div>
+  </div>
+  <div id="tools" role="toolbar" aria-label="Tools"></div>
+  <div id="stage">
+    <div id="view" tabindex="0">
+      <div id="ruler"></div>
+      <div id="paper">
+        <div id="eras"></div>
+        <div id="links"></div>
+        <div id="tiles"></div>
+        <div id="over"></div>
+        <div id="empty" hidden>The tree is empty. Choose the Tech tool and click the paper to place a tech.</div>
+      </div>
+    </div>
+    <div class="pal" id="nav" hidden>
+      <div class="pbar" id="nav-bar"><button class="cbox" id="nav-close" aria-label="Close the Navigator"><i></i><b></b></button><span class="stripes"><i></i><i></i><i></i><i></i></span><span class="pt">Navigator</span><span class="stripes"><i></i><i></i><i></i><i></i></span></div>
+      <div class="pbody"><div class="map" id="map"></div></div>
+    </div>
+  </div>
+  <div id="insp">
+    <div id="i-none">No tech is selected. Click a tech on the paper or in the list to see it here.</div>
+    <div id="i-body" hidden>
+      <div class="ih">
+        <span class="well" id="i-ico"></span>
+        <span class="t"><b id="i-title"></b><span id="i-sub"></span></span>
+      </div>
+      <div class="sep"></div>
+      <div class="f"><label for="i-name">Name:</label><input type="text" id="i-name" data-autosave autocomplete="off" spellcheck="false"></div>
+      <div class="f"><span class="lab">Era:</span><span class="popup pb" id="i-era-wrap"><button type="button" id="i-era" aria-label="Era" aria-haspopup="listbox" aria-expanded="false"><span class="nm" id="i-era-name"></span></button><span class="well"><i><b></b></i></span></span></div>
+      <div class="f"><label for="i-cost">Cost:</label><input type="text" id="i-cost" data-autosave inputmode="numeric" autocomplete="off"></div>
+      <div class="f"><span class="lab">Icon:</span><span class="popup pb" id="i-icon-wrap"><button type="button" id="i-icon" aria-label="Icon" aria-haspopup="listbox" aria-expanded="false"><span class="hico" id="i-icon-ico"></span><span class="nm" id="i-icon-name"></span></button><span class="well"><i><b></b></i></span></span></div>
+      <div class="sep"></div>
+      <div class="lh"><span>Needs</span><span class="c" id="needs-c"></span></div>
+      <div class="listbox" id="needs"></div>
+      <div class="lh"><span>Leads to</span><span class="c" id="leads-c"></span></div>
+      <div class="listbox" id="leads"></div>
+    </div>
+    <div class="ifoot">
+      <button class="ghost" id="i-add">Add Tech</button>
+      <button class="ghost danger" id="i-del">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div id="status">
+  <span id="st-left">&nbsp;</span>
+  <span id="st-hint"></span>
+  <span id="st-right"></span>
+</div>
+
+<div class="dropdown" id="era-menu" role="listbox" aria-label="Era" hidden></div>
+<div class="dropdown icons" id="icon-menu" role="listbox" aria-label="Icon" hidden></div>
+
+<!-- Open… / Save: trees as JSON files in the Workspace's Tech Trees folder -->
+<div id="fdlg-wrap" class="veil">
+  <div id="fdlg" class="dlg" role="dialog" aria-modal="true" aria-labelledby="fdlg-title" tabindex="-1">
+    <h2 id="fdlg-title">Save Tech Tree</h2>
+    <div class="dlg-note">Workspace:Tech Trees</div>
+    <div class="listbox" id="flist"></div>
+    <div class="dlg-row" id="fdlg-namerow"><label for="fdlg-name">Save as:</label><input type="text" id="fdlg-name" autocomplete="off" spellcheck="false"></div>
+    <div class="dlg-err" id="fdlg-err"></div>
+    <div class="btns">
+      <button class="ghost" id="fdlg-cancel">Cancel</button>
+      <button class="ghost default" id="fdlg-ok">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Save changes before the tree goes away? -->
+<div id="ask-wrap" class="veil">
+  <div id="ask" class="dlg" role="dialog" aria-modal="true" tabindex="-1">
+    <div class="body"><span id="ask-ico"></span><p id="ask-text"></p></div>
+    <div class="btns">
+      <button class="ghost left" id="ask-no">Don’t Save</button>
+      <button class="ghost" id="ask-cancel">Cancel</button>
+      <button class="ghost default" id="ask-yes">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Eras…: their names and their order -->
+<div id="edlg-wrap" class="veil">
+  <div id="edlg" class="dlg" role="dialog" aria-modal="true" aria-labelledby="edlg-title" tabindex="-1">
+    <h2 id="edlg-title">Eras</h2>
+    <div class="listbox" id="elist"></div>
+    <div class="dlg-row"><button class="ghost" id="e-add">Add Era</button></div>
+    <div class="dlg-note">The list shows the eras in this order. When you delete an era, its techs go to the era above it.</div>
+    <div class="btns">
+      <button class="ghost" id="edlg-cancel">Cancel</button>
+      <button class="ghost default" id="edlg-ok">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- grow box sampled pixel-for-pixel from Mac OS 9 (Infinite Mac) -->
+<svg id="grow" width="15" height="15" viewBox="0 0 15 15" shape-rendering="crispEdges">
+  <rect width="15" height="15" fill="#ccc"/>
+  <path fill="#000" d="M0 0h15v1H0zM0 1h1v14H0z"/>
+  <path fill="#fff" d="M1 1h14v1H1zM1 2h1v13H1z"/>
+  <path fill="#fff" d="M9 4h2v1H9zM8 5h1v1H8zM7 6h1v1H7zM6 7h1v1H6zM5 8h1v1H5zM4 9h1v1H4zM11 6h2v1h-2zM10 7h1v1h-1zM9 8h1v1H9zM8 9h1v1H8zM7 10h1v1H7zM6 11h1v1H6zM13 8h2v1h-2zM12 9h1v1h-1zM11 10h1v1h-1zM10 11h1v1h-1zM9 12h1v1H9zM8 13h1v1H8z"/>
+  <path fill="#777" d="M10 5h1v1h-1zM9 6h1v1H9zM8 7h1v1H8zM7 8h1v1H7zM6 9h1v1H6zM5 10h1v1H5zM12 7h1v1h-1zM11 8h1v1h-1zM10 9h1v1h-1zM9 10h1v1H9zM8 11h1v1H8zM7 12h1v1H7zM14 9h1v1h-1zM13 10h1v1h-1zM12 11h1v1h-1zM11 12h1v1h-1zM10 13h1v1h-1zM9 14h1v1H9z"/>
+  <path fill="#aaa" d="M4 10h1v1H4zM6 12h1v1H6zM8 14h1v1H8z"/>
+</svg>
+
+<script>
+// Tech Trees mockup A: the techs' 32px icons, drawn as pixel art on the
+// 32 grid. Each icon is a stack of layers; a layer is a set of shapes in
+// one material, rasterised at pixel centres, with a 1px black outline
+// round it (outside the shape, over what is under it) and a lit top-left
+// and a shaded bottom-right row inside, as OS 9 icons are lit. No baked
+// shadow. The result is a map of 32x32 colours, written out as a
+// crispEdges SVG of 1px runs.
+"use strict";
+(function () {
+  const MAT = {
+    terra:  ["#e08a5c", "#c4683a", "#8e4426"],
+    wood:   ["#c88f52", "#9a6332", "#6a4020"],
+    dwood:  ["#9a6332", "#74481f", "#4e2f12"],
+    steel:  ["#ffffff", "#cccccc", "#888888"],
+    iron:   ["#aaaaaa", "#888888", "#444444"],
+    gold:   ["#f8e08c", "#dcae3c", "#a2761c"],
+    bronze: ["#e8aa6c", "#b87333", "#82501e"],
+    parch:  ["#fdf6e0", "#efdcaa", "#c4aa70"],
+    stone:  ["#edeae2", "#c8c3b8", "#8b867b"],
+    brick:  ["#e0805e", "#b6523a", "#7c3220"],
+    wax:    ["#ec6a6a", "#c43232", "#861c1c"],
+    sea:    ["#a8ccf0", "#5b8fd0", "#33609c"],
+    cover:  ["#9a9ae8", "#6464c4", "#3c3c88"],
+    glass:  ["#ffffff", "#dceafa", "#a8c4e0"],
+    flame:  ["#fff6b0", "#ffcc33", "#e8841c"],
+    cloth:  ["#ffffff", "#f2eee2", "#c8c0a8"],
+    horse:  ["#c08a56", "#93603a", "#5e3a1c"],
+    paper:  ["#ffffff", "#ffffff", "#cccccc"],
+    leaf:   ["#b4e69a", "#66b84e", "#337a26"],
+  };
+  const R = (x, y, w, h) => ({ t: "r", x, y, w, h });
+  const E = (cx, cy, rx, ry) => ({ t: "e", cx, cy, rx, ry: ry === undefined ? rx : ry });
+  const P = (...p) => ({ t: "p", p });
+  const L = (x1, y1, x2, y2, w) => ({ t: "l", x1, y1, x2, y2, w });
+  const PL = (w, ...p) => { const s = []; for (let i = 0; i + 3 < p.length; i += 2) s.push(L(p[i], p[i + 1], p[i + 2], p[i + 3], w)); return s; };
+  const X = s => ({ t: "x", s });
+
+  function inside(sh, x, y) {
+    const px = x + 0.5, py = y + 0.5;
+    switch (sh.t) {
+      case "r": return x >= sh.x && x < sh.x + sh.w && y >= sh.y && y < sh.y + sh.h;
+      case "e": { const dx = (px - sh.cx) / sh.rx, dy = (py - sh.cy) / sh.ry; return dx * dx + dy * dy <= 1.0001; }
+      case "p": {
+        let c = false; const p = sh.p, n = p.length / 2;
+        for (let i = 0, j = n - 1; i < n; j = i++) {
+          const xi = p[i * 2], yi = p[i * 2 + 1], xj = p[j * 2], yj = p[j * 2 + 1];
+          if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) c = !c;
+        }
+        return c;
+      }
+      case "l": {
+        const vx = sh.x2 - sh.x1, vy = sh.y2 - sh.y1, l2 = vx * vx + vy * vy;
+        let t = l2 ? ((px - sh.x1) * vx + (py - sh.y1) * vy) / l2 : 0;
+        t = Math.max(0, Math.min(1, t));
+        const dx = px - (sh.x1 + t * vx), dy = py - (sh.y1 + t * vy);
+        return dx * dx + dy * dy <= (sh.w / 2) * (sh.w / 2) + 0.001;
+      }
+      case "x": return sh.set.has(x + "," + y);
+    }
+    return false;
+  }
+  function prep(list) {
+    return (list || []).flat().map(s => {
+      if (s.t === "x") s.set = new Set(s.s.trim().split(/\s+/));
+      return s;
+    });
+  }
+  function raster(layers) {
+    const img = new Array(32 * 32).fill(null);
+    for (const ly of layers) {
+      const shapes = prep(ly.s), cuts = prep(ly.cut);
+      const M = new Uint8Array(32 * 32);
+      for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++)
+        if (shapes.some(s => inside(s, x, y)) && !cuts.some(s => inside(s, x, y))) M[y * 32 + x] = 1;
+      const m = (x, y) => x >= 0 && y >= 0 && x < 32 && y < 32 && M[y * 32 + x] === 1;
+      if (ly.o !== false) {
+        for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++)
+          if (!m(x, y) && (m(x - 1, y) || m(x + 1, y) || m(x, y - 1) || m(x, y + 1))) img[y * 32 + x] = ly.oc || "#000000";
+      }
+      const mat = ly.flat ? [ly.flat, ly.flat, ly.flat] : MAT[ly.m];
+      for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+        if (!m(x, y)) continue;
+        let c = mat[1];
+        if (!ly.flat) {
+          if (!m(x, y - 1) || !m(x - 1, y)) c = mat[0];
+          else if (!m(x, y + 1) || !m(x + 1, y)) c = mat[2];
+        }
+        img[y * 32 + x] = c;
+      }
+    }
+    return img;
+  }
+  // 1px runs of one colour along each row, one path a colour
+  function toSvg(img, size) {
+    const by = {};
+    for (let y = 0; y < 32; y++) {
+      let x = 0;
+      while (x < 32) {
+        const c = img[y * 32 + x];
+        if (!c) { x++; continue; }
+        let e = x; while (e + 1 < 32 && img[y * 32 + e + 1] === c) e++;
+        (by[c] = by[c] || []).push(`M${x} ${y}h${e - x + 1}v1H${x}z`);
+        x = e + 1;
+      }
+    }
+    const s = size || 32;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 32 32" shape-rendering="crispEdges">` +
+      Object.entries(by).map(([c, d]) => `<path fill="${c}" d="${d.join("")}"/>`).join("") + "</svg>";
+  }
+
+  function gearPoly(cx, cy, r1, r2, n, tw) {
+    const p = [];
+    for (let k = 0; k < n; k++) {
+      const a = k * 2 * Math.PI / n - Math.PI / 2;
+      for (const [da, r] of [[-tw * 1.35, r1], [-tw, r2], [tw, r2], [tw * 1.35, r1]])
+        p.push(cx + Math.cos(a + da) * r, cy + Math.sin(a + da) * r);
+    }
+    return P(...p);
+  }
+  function waves(y, x0, x1) {
+    const pts = [];
+    for (let x = x0; x <= x1; x++) { const k = (x - x0) % 6; pts.push(x + "," + (k === 1 || k === 2 ? y - 1 : y)); }
+    return X(pts.join(" "));
+  }
+  function spokes(cx, cy, r, n, w, a0) {
+    const s = [];
+    for (let k = 0; k < n; k++) { const a = a0 + k * 2 * Math.PI / n; s.push(L(cx, cy, cx + Math.cos(a) * r, cy + Math.sin(a) * r, w)); }
+    return s;
+  }
+
+  const DEFS = {
+    // Pottery: an amphora with a black-figure band
+    pot: [
+      { m: "terra", s: [PL(2, 12, 8, 8, 9, 8, 14), PL(2, 20, 8, 24, 9, 24, 14)] },
+      { m: "terra", s: [R(12, 26, 8, 3)] },
+      { m: "terra", s: [R(12, 6, 8, 6)] },
+      { m: "terra", s: [E(16, 18.5, 10, 9)] },
+      { m: "terra", s: [R(10, 3, 12, 3)] },
+      { flat: "#262626", o: false, s: [R(7, 15, 18, 1), R(7, 19, 18, 1), X("9,17 12,17 15,17 18,17 21,17 24,17 10,16 13,16 16,16 19,16 22,16 10,18 13,18 16,18 19,18 22,18")] },
+    ],
+    // Animal Husbandry: a horse's head
+    horse: [
+      { m: "horse", s: [P(17, 2, 20, 5, 25, 8, 28, 15, 28, 30, 15, 30, 16, 22, 13, 20, 7, 22, 4, 20, 4, 16, 10, 10, 14, 6, 15, 3)] },
+      { flat: "#4a2c14", o: false, s: [PL(2, 19, 5, 23, 8, 26, 13, 27, 19, 27, 29)] },
+      { flat: "#000000", o: false, s: [X("13,11 14,11 13,10 6,18 6,19 9,21 10,21")] },
+    ],
+    // Mining: a pick
+    pick: [
+      { m: "wood", s: [L(8, 28, 19, 9, 3)] },
+      { m: "iron", s: [P(3, 14, 7, 9, 13, 5, 19, 4, 25, 5, 29, 9, 28, 10, 24, 8, 19, 7, 13, 8, 8, 11, 5, 15)] },
+    ],
+    // Sailing: a boat with a sail on the water
+    boat: [
+      { m: "dwood", s: [R(15, 2, 2, 19)] },
+      { m: "cloth", s: [P(18, 3, 27, 18, 18, 18)] },
+      { m: "cloth", s: [P(14, 6, 14, 18, 6, 18)] },
+      { m: "wood", s: [P(3, 20, 29, 20, 25, 26, 7, 26)] },
+      { flat: "#33609c", o: false, s: [waves(29, 2, 29)] },
+    ],
+    // Writing: a scroll
+    scroll: [
+      { m: "parch", s: [R(8, 6, 16, 20)] },
+      { m: "parch", s: [R(7, 3, 18, 4), E(7, 5, 2, 2), E(25, 5, 2, 2)] },
+      { m: "parch", s: [R(7, 25, 18, 4), E(7, 27, 2, 2), E(25, 27, 2, 2)] },
+      { flat: "#8b867b", o: false, s: [R(11, 10, 10, 1), R(11, 13, 8, 1), R(11, 16, 10, 1), R(11, 19, 7, 1), R(11, 22, 9, 1)] },
+    ],
+    // Archery: a bow with an arrow
+    bow: [
+      { flat: "#444444", o: false, s: [R(9, 4, 1, 25)] },
+      { m: "wood", s: PL(3, 9, 3, 14, 6, 17, 11, 18, 16, 17, 21, 14, 26, 9, 29) },
+      { m: "dwood", s: [R(4, 15, 20, 2)] },
+      { m: "wax", s: [P(2, 12, 7, 15, 7, 17, 2, 20, 4, 16)] },
+      { m: "steel", s: [P(23, 12, 29, 16, 23, 20)] },
+    ],
+    // Masonry: courses of brick
+    bricks: [
+      { m: "brick", s: [
+        R(3, 7, 8, 5), R(12, 7, 8, 5), R(21, 7, 8, 5),
+        R(3, 13, 3, 5), R(7, 13, 8, 5), R(16, 13, 8, 5), R(25, 13, 4, 5),
+        R(3, 19, 8, 5), R(12, 19, 8, 5), R(21, 19, 8, 5),
+        R(3, 25, 3, 4), R(7, 25, 8, 4), R(16, 25, 8, 4), R(25, 25, 4, 4)] },
+    ],
+    // Bronze Working: an anvil with a bronze bar on it
+    anvil: [
+      { m: "iron", s: [P(2, 12, 8, 10, 27, 10, 27, 14, 21, 15, 19, 19, 22, 22, 25, 25, 25, 28, 7, 28, 7, 25, 10, 22, 13, 19, 11, 15, 7, 14, 3, 13)] },
+      { m: "bronze", s: [P(11, 9, 12, 5, 22, 5, 23, 9)] },
+    ],
+    // Philosophy: an oil lamp, lit
+    lamp: [
+      { m: "bronze", s: [E(6, 18, 4, 4)], cut: [E(6, 18, 1.6, 1.6)] },
+      { m: "bronze", s: [R(11, 24, 9, 3)] },
+      { m: "bronze", s: [P(20, 16, 28, 14, 29, 17, 22, 22)] },
+      { m: "bronze", s: [E(15, 19.5, 9, 5)] },
+      { flat: "#82501e", o: false, s: [R(13, 16, 4, 1)] },
+      { m: "flame", s: [P(27, 13, 26, 9, 28, 3, 30, 8, 30, 11, 29, 13)] },
+    ],
+    // Currency: a coin with a square hole
+    coin: [
+      { m: "gold", s: [E(16, 16, 13, 13)], cut: [R(14, 14, 4, 4)] },
+      { flat: "#a2761c", o: false, s: [E(16, 16, 10, 10)], cut: [E(16, 16, 9, 9)] },
+      { flat: "#a2761c", o: false, s: [X("9,10 10,10 9,11 22,10 23,10 23,11 9,21 9,22 10,22 23,21 23,22 22,22")] },
+    ],
+    // Mathematics: a pair of dividers
+    dividers: [
+      { m: "steel", s: [L(15, 8, 7, 28, 3)] },
+      { m: "steel", s: [L(17, 8, 25, 28, 3)] },
+      { m: "gold", s: [L(10, 19, 22, 19, 2)] },
+      { m: "iron", s: [R(14, 1, 4, 4)] },
+      { m: "gold", s: [E(16, 7, 3.6, 3.6)] },
+      { flat: "#262626", o: false, s: [X("16,7")] },
+    ],
+    // Horseback Riding: a horseshoe
+    horseshoe: [
+      { m: "iron", s: [E(16, 14, 12, 12)], cut: [E(16, 14, 6, 6.6), R(10, 17, 12, 15)] },
+      { flat: "#262626", o: false, s: [X("7,16 7,11 9,7 13,4 18,4 22,7 24,11 24,16")] },
+    ],
+    // Iron Working: a sword
+    sword: [
+      { m: "steel", s: [P(10, 20, 24, 6, 28, 3, 26, 8, 12, 22)] },
+      { flat: "#888888", o: false, s: [L(12.5, 19.5, 25, 7, 1)] },
+      { m: "dwood", s: [L(9, 23, 5, 27, 2.4)] },
+      { m: "gold", s: [L(6, 17, 15, 26, 3)] },
+      { m: "gold", s: [E(4, 28, 2.2, 2.2)] },
+    ],
+    // Optics: a magnifying glass
+    lens: [
+      { m: "dwood", s: [L(20, 20, 28, 28, 4)] },
+      { m: "glass", o: false, s: [E(13, 13, 8, 8)] },
+      { m: "gold", s: [E(13, 13, 10.5, 10.5)], cut: [E(13, 13, 8, 8)] },
+      { flat: "#ffffff", o: false, s: [X("10,8 9,9 8,10 11,8 8,11")] },
+    ],
+    // Theology: a bell
+    bell: [
+      { m: "iron", s: [E(16, 27, 2.2, 2.2)] },
+      { m: "gold", s: [R(14, 1, 4, 4)], cut: [R(15, 2, 2, 2)] },
+      { m: "gold", s: [P(13, 5, 19, 5, 22, 8, 23, 14, 24, 19, 27, 23, 28, 26, 4, 26, 5, 23, 8, 19, 9, 14, 10, 8)] },
+      { flat: "#a2761c", o: false, s: [R(7, 22, 18, 1)] },
+    ],
+    // Construction: a stone arch
+    arch: [
+      { m: "stone", s: [R(3, 15, 26, 14), E(16, 15, 13, 12)], cut: [R(10, 17, 12, 13), E(16, 17, 6, 6.5)] },
+      { flat: "#8b867b", o: false, s: [R(14, 3, 1, 8), R(18, 3, 1, 8), L(7.5, 7, 11.5, 11.5, 1), L(24.5, 7, 20.5, 11.5, 1), R(4, 15, 6, 1), R(22, 15, 6, 1), R(4, 21, 6, 1), R(22, 21, 6, 1)] },
+    ],
+    // Civil Service: a wax seal on ribbons
+    seal: [
+      { m: "cover", s: [P(10, 18, 15, 18, 14, 30, 11, 27, 8, 29)] },
+      { m: "cover", s: [P(17, 18, 22, 18, 24, 29, 21, 27, 18, 30)] },
+      { m: "wax", s: [E(16, 13, 11, 11)] },
+      { flat: "#861c1c", o: false, s: [E(16, 13, 7, 7)], cut: [E(16, 13, 6, 6)] },
+      { flat: "#861c1c", o: false, s: [X("16,9 16,10 15,11 16,11 17,11 13,12 14,12 15,12 16,12 17,12 18,12 19,12 15,13 16,13 17,13 14,14 15,14 17,14 18,14 14,15 18,15")] },
+    ],
+    // Engineering: a gear
+    gear: [
+      { m: "steel", s: [gearPoly(16, 16, 10, 14.5, 8, 0.2), E(16, 16, 10.5, 10.5)], cut: [E(16, 16, 3.5, 3.5)] },
+      { flat: "#888888", o: false, s: [E(16, 16, 7, 7)], cut: [E(16, 16, 6, 6), E(16, 16, 4.5, 4.5)] },
+    ],
+    // Education: an open book
+    book: [
+      { m: "cover", s: [P(2, 10, 16, 12, 30, 10, 30, 27, 16, 29, 2, 27)] },
+      { m: "paper", s: [P(4, 8, 15, 10, 15, 26, 4, 24)] },
+      { m: "paper", s: [P(17, 10, 28, 8, 28, 24, 17, 26)] },
+      { flat: "#999999", o: false, s: [L(6, 12.5, 13, 14, 1), L(6, 15.5, 13, 17, 1), L(6, 18.5, 13, 20, 1), L(6, 21.5, 11, 22.5, 1), L(19, 14, 26, 12.5, 1), L(19, 17, 26, 15.5, 1), L(19, 20, 26, 18.5, 1), L(19, 23, 24, 22, 1)] },
+    ],
+    // Machinery: a flywheel with a crank
+    flywheel: [
+      { m: "iron", s: spokes(12, 19, 8, 4, 2, Math.PI / 4) },
+      { m: "iron", s: [E(12, 19, 10, 10)], cut: [E(12, 19, 7, 7)] },
+      { m: "steel", s: [L(12, 19, 24, 9, 3)] },
+      { m: "iron", s: [E(12, 19, 2.6, 2.6)] },
+      { m: "wood", s: [R(23, 2, 4, 8)] },
+    ],
+    // Banking: a strongbox
+    chest: [
+      { m: "wood", s: [R(3, 15, 26, 13)] },
+      { m: "wood", s: [R(3, 10, 26, 4), E(16, 11, 13, 5)], cut: [R(0, 14, 32, 18)] },
+      { m: "gold", s: [R(7, 8, 3, 20)] },
+      { m: "gold", s: [R(22, 8, 3, 20)] },
+      { m: "gold", s: [R(14, 14, 4, 6)] },
+      { flat: "#262626", o: false, s: [X("15,16 16,16 15,17 16,17 15,18")] },
+    ],
+    // Printing Press: a screw press over a printed sheet
+    press: [
+      { m: "wood", s: [R(5, 5, 3, 21)] },
+      { m: "wood", s: [R(24, 5, 3, 21)] },
+      { m: "wood", s: [R(3, 3, 26, 3)] },
+      { m: "iron", s: [R(15, 6, 2, 9)] },
+      { m: "steel", s: [R(10, 8, 12, 2)] },
+      { m: "iron", s: [R(10, 15, 12, 3)] },
+      { m: "wood", s: [R(3, 25, 26, 4)] },
+      { m: "paper", s: [R(10, 20, 12, 4)] },
+      { flat: "#777777", o: false, s: [R(12, 21, 8, 1), R(12, 23, 6, 1)] },
+    ],
+    // Navigation: a ship's wheel
+    helm: [
+      { m: "dwood", s: spokes(16, 16, 12.5, 8, 2, -Math.PI / 2) },
+      { m: "wood", s: spokes(16, 16, 12.6, 8, 0, -Math.PI / 2).map(l => E(l.x2, l.y2, 1.7, 1.7)) },
+      { m: "wood", s: [E(16, 16, 9, 9)], cut: [E(16, 16, 6.4, 6.4)] },
+      { m: "wood", s: [E(16, 16, 2.8, 2.8)] },
+    ],
+    // Idea: a light bulb, the picture of a new tech
+    bulb: [
+      { m: "glass", s: [E(16, 12, 9, 9.5), R(12, 17, 8, 5)] },
+      { flat: "#e8841c", o: false, s: [X("12,12 13,11 14,12 15,11 16,12 17,11 18,12 19,11 20,12 13,13 13,14 13,15 13,16 19,13 19,14 19,15 19,16")] },
+      { m: "steel", s: [R(12, 22, 8, 6)] },
+      { flat: "#888888", o: false, s: [R(12, 24, 8, 1), R(12, 26, 8, 1)] },
+      { m: "iron", s: [R(14, 28, 4, 2)] },
+    ],
+    // Agriculture: three ears of wheat, tied
+    wheat: [
+      { m: "dwood", s: [L(16, 30, 16, 14, 1.5), L(16, 24, 9, 12, 1.5), L(16, 24, 23, 12, 1.5)] },
+      { m: "gold", s: [E(16, 9, 3.2, 7)] },
+      { m: "gold", s: [P(5, 4, 8, 3, 12, 9, 13, 15, 10, 16, 6, 11)] },
+      { m: "gold", s: [P(27, 4, 24, 3, 20, 9, 19, 15, 22, 16, 26, 11)] },
+      { m: "wood", s: [R(13, 22, 6, 3)] },
+    ],
+    // The Wheel: a spoked wooden wheel
+    wheel: [
+      { m: "dwood", s: spokes(16, 16, 10.5, 6, 2, 0) },
+      { m: "wood", s: [E(16, 16, 13, 13)], cut: [E(16, 16, 9.6, 9.6)] },
+      { m: "iron", s: [E(16, 16, 3.4, 3.4)] },
+    ],
+    // a stone tower with battlements
+    tower: [
+      { m: "stone", s: [R(9, 8, 14, 22), R(7, 4, 5, 6), R(14, 4, 4, 6), R(20, 4, 5, 6)] },
+      { flat: "#262626", o: false, s: [R(14, 22, 4, 8), R(15, 21, 2, 1), R(15, 12, 2, 4)] },
+      { flat: "#8b867b", o: false, s: [R(10, 18, 12, 1), R(10, 26, 3, 1), R(19, 26, 3, 1)] },
+    ],
+    // Electricity: a bolt of lightning
+    bolt: [
+      { m: "flame", s: [P(19, 1, 7, 18, 14, 18, 10, 31, 25, 12, 18, 12, 23, 1)] },
+    ],
+    // Chemistry: a flask
+    flask: [
+      { m: "glass", s: [R(13, 4, 6, 9), P(13, 12, 19, 12, 28, 27, 28, 30, 4, 30, 4, 27)] },
+      { m: "leaf", o: false, s: [P(9, 21, 23, 21, 27, 27, 27, 29, 5, 29, 5, 27)] },
+      { m: "steel", s: [R(12, 2, 8, 2)] },
+      { flat: "#ffffff", o: false, s: [X("14,6 14,7 14,8 14,9")] },
+    ],
+  };
+
+  const out = {}, maps = {};
+  for (const k in DEFS) { maps[k] = raster(DEFS[k]); out[k] = toSvg(maps[k]); }
+  const api = { svg: out, maps, raster, toSvg, MAT, R, E, P, L, PL, X };
+  if (typeof window !== "undefined") window.TT_ICONS = api;
+  if (typeof module !== "undefined") module.exports = api;
+})();
+</script>
+<script src="/platinum/menu.js"></script>
+<script src="/platinum/dialog.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const Q = new URLSearchParams(location.search);
+const TOKEN = Q.get("token") || "";
+const APP = decodeURIComponent(location.pathname.split("/")[2] || "Tech Trees");
+const MOBILE = Q.has("mobile");
+const IN_DESK = window.parent !== window;
+// identifies this window's writes, so the change the daemon echoes back
+// for them is known as ours
+const CLIENT = Math.random().toString(36).slice(2) + Date.now().toString(36);
+const WS_DIR = "Tech Trees";       // where Open… looks and Save puts a new tree
+const GRID = 12, TW = 120, TH = 72; // the paper's grid, a tile
+const RULER = 18;
+const KEY = "exe.techtrees.";       // this app's keys in the page's storage
+const DEFAULT_ERAS = ["Ancient", "Classical", "Medieval", "Renaissance", "Industrial", "Modern"];
+
+// the Finder's disclosure triangles and its folder, the desk's own art
+const FL_SHUT = `<svg width="10" height="11" viewBox="0 0 10 11" shape-rendering="crispEdges"><path fill="#000" d="M2 0h1v1h-1zM2 1h2v1h-2zM2 2h1v7h-1zM4 2h1v1h-1zM5 3h1v1h-1zM6 4h1v1h-1zM7 5h1v1h-1zM6 6h1v1h-1zM5 7h1v1h-1zM4 8h1v1h-1zM2 9h2v1h-2zM2 10h1v1h-1z"/><path class="tf" fill="#ccccff" d="M3 2h1v6h-1z"/><path class="tf" fill="#9999ff" d="M4 3h1v1h-1zM4 4h2v2h-2zM4 6h1v1h-1zM3 8h1v1h-1z"/><path class="tf" fill="#6666cc" d="M6 5h1v1h-1zM5 6h1v1h-1zM4 7h1v1h-1z"/><path class="ts" fill="#888" d="M7 6h1v1h-1zM6 7h1v1h-1zM5 8h1v1h-1zM4 9h1v1h-1zM3 10h1v1h-1z"/><path class="tu" fill="#bbb" d="M8 6h1v1h-1zM7 7h1v1h-1zM6 8h1v1h-1zM5 9h1v1h-1zM4 10h1v1h-1z"/></svg>`;
+const FL_OPEN = `<svg width="10" height="11" viewBox="0 0 10 11" shape-rendering="crispEdges"><path fill="#000" d="M0 3h10v1h-10zM0 4h1v1h-1zM8 4h1v1h-1zM1 5h1v1h-1zM7 5h1v1h-1zM2 6h1v1h-1zM6 6h1v1h-1zM3 7h1v1h-1zM5 7h1v1h-1zM4 8h1v1h-1z"/><path class="tf" fill="#ccccff" d="M1 4h6v1h-6z"/><path class="tf" fill="#9999ff" d="M7 4h1v1h-1zM2 5h4v1h-4zM3 6h2v1h-2z"/><path class="tf" fill="#6666cc" d="M6 5h1v1h-1zM5 6h1v1h-1zM4 7h1v1h-1z"/><path class="ts" fill="#888" d="M9 4h1v1h-1zM8 5h1v1h-1zM7 6h1v1h-1zM6 7h1v1h-1zM5 8h1v1h-1z"/><path class="tu" fill="#bbb" d="M9 5h1v1h-1zM8 6h1v1h-1zM7 7h1v1h-1zM6 8h1v1h-1zM5 9h1v1h-1z"/></svg>`;
+const FOLDER = `<svg width="32" height="32" viewBox="0 0 32 32" shape-rendering="crispEdges"><g transform="translate(0 0)"><path fill="#6666be" d="M2 0h1v1h-1zM4 1h1v1h-1zM0 2h2v1h-2zM6 2h1v1h-1zM0 3h1v1h-1zM8 3h1v1h-1zM0 4h1v1h-1zM10 4h1v1h-1zM0 5h1v1h-1zM12 5h1v1h-1zM15 5h1v1h-1zM17 5h1v1h-1zM0 6h1v1h-1zM14 6h1v1h-1zM19 6h1v1h-1zM21 7h1v1h-1zM15 8h1v1h-1zM17 9h1v1h-1zM22 9h1v1h-1zM19 10h1v1h-1zM21 11h1v1h-1zM23 11h1v1h-1zM22 12h2v1h-2zM23 13h1v1h-1zM23 14h1v1h-1zM19 29h1v1h-1zM21 30h1v1h-1z"/><path fill="#4c4c96" d="M3 0h1v1h-1zM2 1h1v1h-1zM5 1h1v1h-1zM7 2h1v1h-1zM3 3h1v1h-1zM9 3h1v1h-1zM5 4h1v1h-1zM11 4h1v1h-1zM7 5h1v1h-1zM13 5h1v1h-1zM18 5h1v1h-1zM9 6h1v1h-1zM20 6h1v1h-1zM0 7h1v1h-1zM11 7h1v1h-1zM0 8h1v1h-1zM13 8h1v1h-1zM22 8h1v1h-1zM0 9h1v1h-1zM15 9h1v1h-1zM0 10h1v1h-1zM17 10h1v1h-1zM23 10h1v1h-1zM0 11h1v1h-1zM19 11h1v1h-1zM0 12h1v1h-1zM0 13h1v1h-1zM0 14h1v1h-1zM0 15h1v1h-1zM23 15h1v1h-1zM0 16h1v1h-1zM23 16h1v1h-1zM0 17h1v1h-1zM23 17h1v1h-1zM0 18h1v1h-1zM23 18h1v1h-1zM0 19h1v1h-1zM23 19h1v1h-1zM0 20h1v1h-1zM23 20h1v1h-1zM2 21h1v1h-1zM23 21h1v1h-1zM4 22h1v1h-1zM23 22h1v1h-1zM6 23h1v1h-1zM23 23h1v1h-1zM8 24h1v1h-1zM23 24h1v1h-1zM10 25h1v1h-1zM23 25h1v1h-1zM12 26h1v1h-1zM23 26h1v1h-1zM14 27h1v1h-1zM23 27h1v1h-1zM16 28h1v1h-1zM23 28h1v1h-1zM18 29h1v1h-1zM23 29h1v1h-1zM20 30h1v1h-1zM23 30h1v1h-1z"/><path fill="#30305e" d="M4 0h1v1h-1zM6 1h1v1h-1zM2 2h1v1h-1zM8 2h1v1h-1zM4 3h1v1h-1zM10 3h1v1h-1zM6 4h1v1h-1zM12 4h1v1h-1zM15 4h3v1h-3zM8 5h1v1h-1zM14 5h1v1h-1zM19 5h1v1h-1zM10 6h1v1h-1zM21 6h1v1h-1zM12 7h1v1h-1zM22 7h1v1h-1zM14 8h1v1h-1zM16 9h1v1h-1zM23 9h1v1h-1zM18 10h1v1h-1zM24 10h1v1h-1zM20 11h1v1h-1zM21 12h1v1h-1zM22 13h1v1h-1zM22 14h1v1h-1zM22 15h1v1h-1zM22 16h1v1h-1zM22 17h1v1h-1zM22 18h1v1h-1zM22 19h1v1h-1zM22 20h1v1h-1zM1 21h1v1h-1zM22 21h1v1h-1zM3 22h1v1h-1zM22 22h1v1h-1zM5 23h1v1h-1zM22 23h1v1h-1zM25 23h2v1h-2zM7 24h1v1h-1zM22 24h1v1h-1zM25 24h3v1h-3zM9 25h1v1h-1zM22 25h1v1h-1zM25 25h2v1h-2zM11 26h1v1h-1zM22 26h1v1h-1zM25 26h1v1h-1zM13 27h1v1h-1zM22 27h1v1h-1zM15 28h1v1h-1zM22 28h1v1h-1zM17 29h1v1h-1zM22 29h1v1h-1zM19 30h1v1h-1zM22 30h1v1h-1zM21 31h1v1h-1z"/><path fill="#9a9af4" d="M3 1h1v1h-1zM4 2h2v1h-2zM6 3h2v1h-2zM8 4h2v1h-2zM10 5h2v1h-2zM16 5h1v1h-1zM12 6h1v1h-1zM15 6h1v1h-1zM2 20h1v1h-1zM20 20h1v1h-1zM4 21h1v1h-1zM19 21h2v1h-2zM6 22h1v1h-1zM18 22h3v1h-3zM8 23h1v1h-1zM17 23h4v1h-4zM10 24h1v1h-1zM16 24h5v1h-5zM12 25h1v1h-1zM15 25h6v1h-6zM14 26h7v1h-7zM16 27h5v1h-5zM18 28h3v1h-3z"/><path fill="#8080dc" d="M3 2h1v1h-1zM2 3h1v1h-1zM5 3h1v1h-1zM4 4h1v1h-1zM7 4h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM8 6h1v1h-1zM11 6h1v1h-1zM13 6h1v1h-1zM16 6h3v1h-3zM10 7h1v1h-1zM13 7h8v1h-8zM12 8h1v1h-1zM16 8h6v1h-6zM14 9h1v1h-1zM18 9h4v1h-4zM16 10h1v1h-1zM20 10h3v1h-3zM18 11h1v1h-1zM22 11h1v1h-1zM20 12h1v1h-1zM21 14h1v1h-1zM21 15h1v1h-1zM21 16h1v1h-1zM21 17h1v1h-1zM21 18h1v1h-1zM21 19h1v1h-1zM1 20h1v1h-1zM21 20h1v1h-1zM3 21h1v1h-1zM21 21h1v1h-1zM5 22h1v1h-1zM21 22h1v1h-1zM7 23h1v1h-1zM21 23h1v1h-1zM9 24h1v1h-1zM21 24h1v1h-1zM11 25h1v1h-1zM21 25h1v1h-1zM13 26h1v1h-1zM21 26h1v1h-1zM15 27h1v1h-1zM21 27h1v1h-1zM17 28h1v1h-1zM21 28h1v1h-1zM20 29h2v1h-2z"/><path fill="#ececfd" d="M1 3h1v1h-1zM3 4h1v1h-1z"/><path fill="#d2d2fa" d="M1 4h2v1h-2zM1 5h5v1h-5zM1 6h7v1h-7zM1 7h9v1h-9zM1 8h7v1h-7zM11 8h1v1h-1zM1 9h5v1h-5zM13 9h1v1h-1zM1 10h5v1h-5zM15 10h1v1h-1zM1 11h4v1h-4zM17 11h1v1h-1zM1 12h3v1h-3zM19 12h1v1h-1zM1 13h2v1h-2zM21 13h1v1h-1zM1 14h1v1h-1z"/><path fill="#b6b6f4" d="M8 8h3v1h-3zM6 9h7v1h-7zM6 10h9v1h-9zM5 11h12v1h-12zM4 12h15v1h-15zM3 13h18v1h-18zM2 14h19v1h-19zM1 15h20v1h-20zM1 16h20v1h-20zM1 17h20v1h-20zM1 18h20v1h-20zM1 19h20v1h-20zM3 20h17v1h-17zM5 21h14v1h-14zM7 22h11v1h-11zM9 23h8v1h-8zM11 24h5v1h-5zM13 25h2v1h-2z"/><path fill="#222244" d="M24 11h1v1h-1zM24 12h1v1h-1zM24 13h1v1h-1zM24 14h1v1h-1zM24 15h1v1h-1zM24 16h1v1h-1zM24 17h1v1h-1zM24 18h1v1h-1zM24 19h1v1h-1zM24 20h1v1h-1zM24 21h1v1h-1zM24 22h1v1h-1zM24 23h1v1h-1zM24 24h1v1h-1zM24 25h1v1h-1zM24 26h1v1h-1zM24 27h1v1h-1zM24 28h1v1h-1zM24 29h1v1h-1zM24 30h1v1h-1zM22 31h2v1h-2z"/><path fill="#000" fill-opacity="0.25" d="M25 20h1v1h-1zM27 21h1v1h-1zM29 22h1v1h-1zM30 26h1v1h-1zM29 27h1v1h-1zM28 28h1v1h-1zM27 29h1v1h-1zM26 30h1v1h-1zM25 31h1v1h-1z"/><path fill="#000" fill-opacity="0.5" d="M25 21h1v1h-1zM25 22h3v1h-3zM27 23h2v1h-2zM28 24h2v1h-2zM27 25h3v1h-3zM26 26h3v1h-3zM25 27h3v1h-3zM25 28h2v1h-2zM25 29h1v1h-1zM24 31h1v1h-1z"/><path fill="#000" fill-opacity="0.4" d="M26 21h1v1h-1zM28 22h1v1h-1zM30 25h1v1h-1z"/><path fill="#000" fill-opacity="0.45" d="M29 23h1v1h-1zM30 24h1v1h-1zM29 26h1v1h-1zM28 27h1v1h-1zM27 28h1v1h-1zM26 29h1v1h-1zM25 30h1v1h-1z"/><path fill="#000" fill-opacity="0.35" d="M30 23h1v1h-1z"/><path fill="#000" fill-opacity="0.2" d="M31 24h1v1h-1z"/></g></svg>`;
+const FOLDER16 = FOLDER.replace('width="32" height="32"', 'width="16" height="16"');
+
+// ---- pixel glyphs: rows of X, one path of 1px runs -----------------------
+function glyph(rows, cls) {
+  let d = "";
+  rows.forEach((r, y) => {
+    for (let x = 0; x < r.length; x++) {
+      if (r[x] !== "X") continue;
+      let e = x; while (r[e + 1] === "X") e++;
+      d += `M${x} ${y}h${e - x + 1}v1H${x}z`; x = e;
+    }
+  });
+  const w = Math.max(...rows.map(r => r.length)), h = rows.length;
+  return `<svg${cls ? ` class="${cls}"` : ""} width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges"><path d="${d}"/></svg>`;
+}
+const ART = {
+  arrow: ["................", "....X...........", "....XX..........", "....XXX.........", "....XXXX........", "....XXXXX.......", "....XXXXXX......", "....XXXXXXX.....", "....XXXXXXXX....", "....XXXXX.......", "....XX.XX.......", "....X...XX......", "........XX......", ".........XX.....", ".........XX.....", "................"],
+  tech: ["................", "................", ".XXXXXXXXXXXXX..", ".X...........XX.", ".X....XXX....XX.", ".X....XXX....XX.", ".X....XXX....XX.", ".X...........XX.", ".X...XXXXX...XX.", ".X...........XX.", ".XXXXXXXXXXXXXX.", "..XXXXXXXXXXXXX.", "................", "................", "................", "................"],
+  link: ["................", "XXXXX...........", "X...X...........", "X...XXXXX.......", "X...X...X.......", "XXXXX...X.......", "........X.......", "........X.......", "........X..XXXXX", "........X..X...X", "........XX.X...X", "........XXXX...X", ".........X.X...X", "...........X...X", "...........XXXXX", "................"],
+  hand: [".......XX.......", "...XX.X..XXX....", "..X..XX..X..X...", "..X..XX..X..X.X.", "...X..X..X..XX.X", "...X..X..X..X..X", ".XX.X.......X..X", "X..XX..........X", "X...X.........X.", ".X............X.", "..X...........X.", "..X..........X..", "...X.........X..", "....X.......X...", ".....X......X...", ".....X......X..."],
+  eraser: ["................", "................", "................", "........XXXXXXX.", ".......X.....XX.", "......X.....X.X.", ".....X.....X..X.", "....X.....X...X.", "...XXXXXXX...X..", "...X.....X..X...", "...X.....X.X....", "...XXXXXXXX.....", "................", "................", "................", "................"],
+  toc: ["................", "................", ".XXXXXXXXXXXXXX.", ".X....X.......X.", ".X.XX.X.......X.", ".X....X.......X.", ".X.XX.X.......X.", ".X....X.......X.", ".X.XX.X.......X.", ".X....X.......X.", ".X.XX.X.......X.", ".X....X.......X.", ".X....X.......X.", ".XXXXXXXXXXXXXX.", "................", "................"],
+  insp: ["................", "................", ".XXXXXXXXXXXXXX.", ".X.......X....X.", ".X.......X.XX.X.", ".X.......X....X.", ".X.......X.XX.X.", ".X.......X....X.", ".X.......X.XX.X.", ".X.......X....X.", ".X.......X.XX.X.", ".X.......X....X.", ".X.......X....X.", ".XXXXXXXXXXXXXX.", "................", "................"],
+  nav: ["................", "................", ".XXXXXXXXXXXXXX.", ".X............X.", ".X.XX....XX...X.", ".X...XXXX.....X.", ".X..XXXXXXXX..X.", ".X..X.XX...X..X.", ".X..X......X..X.", ".X..XXXXXXXX..X.", ".X.......XX...X.", ".X............X.", ".X............X.", ".XXXXXXXXXXXXXX.", "................", "................"],
+  new: ["................", "...XXXXXXX......", "...X.....XX.....", "...X.....X.X....", "...X.....XXXX...", "...X........X...", "...X........X...", "...X........X...", "...X........X...", "...X........X...", "...X........X...", "...X........X...", "...X........X...", "...XXXXXXXXXX...", "................", "................"],
+  open: ["................", "................", "..XXXX..........", ".X....X.........", ".X.....XXXXXXX..", ".X...........X..", ".X...XXXXXXXXXXX", ".X..X..........X", ".X..X.........X.", ".X.X..........X.", ".X.X.........X..", ".XX..........X..", ".XXXXXXXXXXXXX..", "................", "................", "................"],
+  save: ["................", ".XXXXXXXXXXXXX..", ".X.X.......X.XX.", ".X.X.......X..X.", ".X.X.......X..X.", ".X.XXXXXXXXX..X.", ".X............X.", ".X.XXXXXXXXXX.X.", ".X.X........X.X.", ".X.X........X.X.", ".X.X........X.X.", ".X.X........X.X.", ".XXXXXXXXXXXXXX.", "................", "................", "................"],
+};
+const ARROWHEAD = ["X...", "XX..", "XXX.", "XXXX", "XXX.", "XX..", "X..."];
+const FLASK = [".XXXXX.", "..X.X..", "..X.X..", ".X...X.", ".X...X.", "X.XXX.X", "XXXXXXX"];
+const AH_HTML = glyph(ARROWHEAD, "px") + '<svg class="geo" width="4" height="7" viewBox="0 0 4 7"><path d="M0 0L4 3.5 0 7z"/></svg>';
+const FLASK_SVG = glyph(FLASK);
+const TOOLS = [["arrow", "Arrow", "V"], ["tech", "Tech", "T"], ["link", "Link", "L"], ["hand", "Hand", "H"], ["eraser", "Eraser", "E"]];
+const TOOL_HINT = {
+  arrow: "",
+  tech: "Click the paper to place a tech.",
+  link: "Drag from a tech to the tech that needs it.",
+  hand: "Drag to move the paper.",
+  eraser: "Click a tech or a link to delete it.",
+};
+
+// ---- icons: 32-grid pixel art, at 32 on a tile and at 16 in the lists ----
+const ICON_NAMES = {
+  bulb: "Idea", pot: "Amphora", horse: "Horse", pick: "Pick", boat: "Boat", scroll: "Scroll", bow: "Bow",
+  bricks: "Bricks", anvil: "Anvil", lamp: "Oil Lamp", coin: "Coin", dividers: "Dividers",
+  horseshoe: "Horseshoe", sword: "Sword", lens: "Magnifier", bell: "Bell", arch: "Arch", seal: "Seal",
+  gear: "Gear", book: "Book", flywheel: "Flywheel", chest: "Strongbox", press: "Press", helm: "Ship’s Wheel",
+  wheat: "Wheat", wheel: "Wheel", tower: "Tower", bolt: "Lightning", flask: "Flask",
+};
+const ICON_KEYS = Object.keys(ICON_NAMES).filter(k => window.TT_ICONS.svg[k]);
+function iconSvg(key, size) {
+  const s = window.TT_ICONS.svg[key] || window.TT_ICONS.svg.bulb;
+  return size === 32 ? s : s.replace('width="32" height="32"', `width="${size}" height="${size}"`);
+}
+
+// ---- the tree ------------------------------------------------------------
+// { format, title, eras: [{id, name}], nodes: [{id, name, era, cost, icon,
+// x, y}], links: [{from, to}] }: a link says that `to` needs `from`.
+let doc = null;
+let path = null;        // the Workspace file it was opened from or saved to
+let savedJSON = "";     // the file as last opened or saved
+let sel = null;         // the selected tech's id
+let tool = "arrow";
+const undoStack = [], redoStack = [];
+let lastEdit = { key: null, at: 0 };
+const folded = new Set();
+let sortBy = "cost";
+let hint = "";          // what a drag in progress says
+let note = "";          // the status line's right end, when it is not the file's state
+
+const uid = p => p + Math.random().toString(36).slice(2, 8);
+const snap = v => Math.round(v / GRID) * GRID;
+const byId = id => doc.nodes.find(n => n.id === id);
+const eraOf = id => doc.eras.find(e => e.id === id);
+const serialize = d => JSON.stringify(d, null, 2) + "\n";
+const isDirty = () => serialize(doc) !== savedJSON;
+const fileStem = p => p.split("/").pop().replace(/\.json$/i, "");
+const docName = () => (path ? fileStem(path) : (doc.title || "Untitled"));
+
+function blankTree() {
+  return { format: "tech-tree/1", title: "", eras: DEFAULT_ERAS.map((n, i) => ({ id: "era" + (i + 1), name: n })), nodes: [], links: [] };
+}
+// any JSON that has a list of nodes becomes a tree this app can draw: what
+// it lacks is filled in, links to nothing are dropped, and what it carries
+// beyond the format is kept
+function normalize(d) {
+  if (!d || typeof d !== "object" || !Array.isArray(d.nodes)) throw new Error("this file is not a tech tree");
+  const eras = [], eraIds = new Set();
+  for (const e of Array.isArray(d.eras) ? d.eras : []) {
+    if (!e || e.id == null || eraIds.has(String(e.id))) continue;
+    eraIds.add(String(e.id));
+    eras.push({ ...e, id: String(e.id), name: String(e.name == null ? e.id : e.name) });
+  }
+  const nodes = [], ids = new Set();
+  d.nodes.forEach((n, i) => {
+    if (!n || typeof n !== "object") return;
+    let id = n.id == null ? "" : String(n.id);
+    if (!id || ids.has(id)) id = uid("t");
+    ids.add(id);
+    let era = n.era == null ? "" : String(n.era);
+    if (era && !eraIds.has(era)) { eraIds.add(era); eras.push({ id: era, name: era }); }
+    const cost = Math.max(0, Math.round(Number(n.cost) || 0));
+    const x = Number.isFinite(+n.x) ? Math.max(0, snap(+n.x)) : null;
+    const y = Number.isFinite(+n.y) ? Math.max(0, snap(+n.y)) : null;
+    const { id: _a, name: _b, era: _c, cost: _d, icon: _e, x: _f, y: _g, ...rest } = n;
+    nodes.push({ id, name: String(n.name == null ? "Tech " + (i + 1) : n.name), era, cost,
+      icon: typeof n.icon === "string" ? n.icon : "bulb", x, y, ...rest });
+  });
+  if (!eras.length) eras.push({ id: "era1", name: "Ancient" });
+  nodes.forEach(n => { if (!n.era) n.era = eras[0].id; });
+  // a tech with no place stands in its era's column, under the others
+  const rows = {};
+  nodes.forEach(n => {
+    if (n.x !== null && n.y !== null) return;
+    const c = eras.findIndex(e => e.id === n.era);
+    rows[c] = (rows[c] || 0) + 1;
+    n.x = 36 + c * 180; n.y = 36 + (rows[c] - 1) * 96;
+  });
+  const links = [], seen = new Set();
+  for (const l of Array.isArray(d.links) ? d.links : []) {
+    if (!l) continue;
+    const from = String(l.from), to = String(l.to), k = from + "\n" + to;
+    if (from === to || seen.has(k) || !ids.has(from) || !ids.has(to)) continue;
+    seen.add(k); links.push({ ...l, from, to });
+  }
+  const { format: _f, title: _t, eras: _e, nodes: _n, links: _l, ...rest } = d;
+  return { format: "tech-tree/1", title: String(d.title || ""), eras, nodes, links, ...rest };
+}
+
+// ---- changes and undo ------------------------------------------------------
+// Every change goes through change(): the tree as it was goes on the undo
+// stack (typing into one field is one step), then the page is drawn again
+// and the unsaved tree is kept on the device.
+function change(fn, key) {
+  const now = Date.now();
+  if (!key || key !== lastEdit.key || now - lastEdit.at > 1500) {
+    undoStack.push(serialize(doc));
+    if (undoStack.length > 200) undoStack.shift();
+    redoStack.length = 0;
+  }
+  lastEdit = { key: key || null, at: now };
+  fn();
+  note = "";
+  render();
+}
+function undo() {
+  if (!undoStack.length) return;
+  redoStack.push(serialize(doc));
+  doc = JSON.parse(undoStack.pop());
+  lastEdit = { key: null, at: 0 };
+  if (sel && !byId(sel)) sel = null;
+  render(true);
+}
+function redo() {
+  if (!redoStack.length) return;
+  undoStack.push(serialize(doc));
+  doc = JSON.parse(redoStack.pop());
+  lastEdit = { key: null, at: 0 };
+  if (sel && !byId(sel)) sel = null;
+  render(true);
+}
+// does `from` lie behind `to` already? Then a link from `to` to `from`
+// would make a loop
+function reaches(a, b) {
+  const seen = new Set([a]), stack = [a];
+  while (stack.length) {
+    const x = stack.pop();
+    if (x === b) return true;
+    for (const l of doc.links) if (l.from === x && !seen.has(l.to)) { seen.add(l.to); stack.push(l.to); }
+  }
+  return false;
+}
+function linkVerdict(from, to) {
+  if (!to || from === to) return "self";
+  if (doc.links.some(l => l.from === from && l.to === to)) return "has";
+  if (reaches(to, from)) return "loop";
+  return "ok";
+}
+function freeName(base) {
+  const have = new Set(doc.nodes.map(n => n.name));
+  if (!have.has(base)) return base;
+  for (let i = 2; ; i++) if (!have.has(base + " " + i)) return base + " " + i;
+}
+function freeSpot(x, y) {
+  const hit = (x, y) => doc.nodes.some(n => x < n.x + TW + 12 && x + TW + 12 > n.x && y < n.y + TH + 12 && y + TH + 12 > n.y);
+  for (let k = 0; k < 40; k++) { if (!hit(x, y + k * 96)) return [x, y + k * 96]; }
+  return [x, y];
+}
+function addTech(x, y, era) {
+  const s = sel && byId(sel);
+  const n = { id: uid("t"), name: freeName("New Tech"), era: era || (s ? s.era : doc.eras[0].id),
+    cost: s ? s.cost : 10, icon: "bulb", x: Math.max(0, snap(x)), y: Math.max(0, snap(y)) };
+  change(() => { doc.nodes.push(n); sel = n.id; });
+  return n;
+}
+function deleteTech(id) {
+  if (!byId(id)) return;
+  change(() => {
+    doc.nodes = doc.nodes.filter(n => n.id !== id);
+    doc.links = doc.links.filter(l => l.from !== id && l.to !== id);
+    if (sel === id) sel = null;
+  });
+}
+function select(id, reveal) {
+  sel = id;
+  render();
+  if (id && reveal) revealTech(byId(id));
+}
+
+// ---- routing: orthogonal runs between the tiles ---------------------------
+// A link leaves its tech's right edge at the middle and comes into the
+// needing tech's left edge at the middle. All the links into one tech meet
+// on a trunk in the gutter at its left, so they merge into one arrow.
+// A run that would cross a tile goes round it, on the lane above or under
+// that tile; a link to a tech at the left goes out and back round.
+function route() {
+  const nodes = doc.nodes, idx = new Map(nodes.map(n => [n.id, n]));
+  const pad = 6;
+  const blockedH = (y, x0, x1, skip) => {
+    const lo = Math.min(x0, x1), hi = Math.max(x0, x1);
+    return nodes.some(n => !skip.includes(n) && hi > n.x - pad && lo < n.x + TW + pad && y > n.y - pad && y < n.y + TH + pad);
+  };
+  const T = { trunk: true };
+  const inc = new Map();
+  for (const l of doc.links) {
+    const s = idx.get(l.from), t = idx.get(l.to);
+    if (!s || !t) continue;
+    if (!inc.has(t.id)) inc.set(t.id, []);
+    inc.get(t.id).push({ l, s, t });
+  }
+  const out = [], trunks = [], usedH = [], exits = [];
+  // a lane two other links already run along is not taken: lines cross,
+  // they never run on top of each other
+  const sharesH = (y, x0, x1, src, tgt) => usedH.some(h => h.src !== src && h.tgt !== tgt && h.y === y && Math.min(x0, x1) < h.b && Math.max(x0, x1) > h.a);
+  // the trunk's own place is not known yet: its gutter's middle stands in
+  const take = (pts, src, tg, tgt) => {
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const x1 = pts[i][0] === T ? tg : pts[i][0], y1 = pts[i][1], x2 = pts[i + 1][0] === T ? tg : pts[i + 1][0], y2 = pts[i + 1][1];
+      if (y1 === y2 && x1 !== x2) usedH.push({ y: y1, a: Math.min(x1, x2), b: Math.max(x1, x2), src, tgt });
+    }
+  };
+  // the routes nearest their targets first, so the short ones keep the plain lanes
+  const all = [];
+  for (const [, list] of inc) for (const r of list) all.push(r);
+  all.sort((p, q) => (p.t.x - p.s.x) - (q.t.x - q.s.x) || p.s.y - q.s.y);
+  for (const r of all) {
+    const s = r.s, t = r.t, sx = s.x + TW, sy = s.y + TH / 2, ty = t.y + TH / 2, tx = t.x, guess = tx - 24, skip = [s, t];
+    // a way out of a tech's column: its own lane there, unless it is this tech's
+    const exitX = (sx, a, b) => {
+      for (const off of [12, 18, 6, 24]) {
+        const x = sx + off;
+        if (!exits.some(e => e.src !== s.id && e.x === x && e.lo - 4 < Math.max(a, b) && Math.min(a, b) < e.hi + 4)) return x;
+      }
+      return sx + 12;
+    };
+    const lane = (x0, x1, prefer) => {
+      const cand = new Set([prefer, ty, sy]);
+      for (const n of nodes) if (n.x + TW + pad > Math.min(x0, x1) && n.x - pad < Math.max(x0, x1))
+        for (const d of [-12, -8, -16]) { cand.add(n.y + d); cand.add(n.y + TH - d); }
+      let best = null, cost = Infinity;
+      for (const y of cand) {
+        if (y < 6 || blockedH(y, x0, x1, skip)) continue;
+        const c = Math.abs(y - sy) + Math.abs(y - ty) + (y === prefer ? -1 : 0) + (sharesH(y, x0, x1, s.id, t.id) ? 10000 : 0);
+        if (c < cost) { cost = c; best = y; }
+      }
+      return best;
+    };
+    if (sx + 12 <= guess - 6) {
+      if (!blockedH(sy, sx, guess, skip) && !sharesH(sy, sx, guess, s.id, t.id)) r.pts = [[sx, sy], [T, sy], [T, ty], [tx, ty]];
+      else {
+        const y = lane(sx + 12, guess, sy);
+        r.pts = y === null || y === sy ? [[sx, sy], [T, sy], [T, ty], [tx, ty]] : [[sx, sy], [exitX(sx, sy, y), sy], [exitX(sx, sy, y), y], [T, y], [T, ty], [tx, ty]];
+      }
+    } else { // the needing tech is at the left: out, round and back
+      let y = lane(sx + 12, guess, sy < ty ? t.y - 12 : t.y + TH + 12);
+      if (y === null) y = Math.max(s.y + TH, t.y + TH) + 12;
+      const ex = exitX(sx, sy, y);
+      r.pts = [[sx, sy], [ex, sy], [ex, y], [T, y], [T, ty], [tx, ty]];
+    }
+    if (r.pts.length === 6) exits.push({ x: r.pts[1][0], lo: Math.min(sy, r.pts[2][1]), hi: Math.max(sy, r.pts[2][1]), src: s.id });
+    take(r.pts, s.id, guess, t.id);
+    out.push(r);
+  }
+  for (const [, list] of inc) {
+    let lo = Infinity, hi = -Infinity;
+    for (const r of list) for (const p of r.pts) if (p[0] === T) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
+    trunks.push({ t: list[0].t, lo, hi, list });
+  }
+  // a trunk takes the first lane in its gutter that no other trunk and no
+  // tech's way out uses there
+  trunks.sort((a, b) => a.t.x - b.t.x || a.lo - b.lo);
+  const placed = exits.slice();
+  for (const k of trunks) {
+    for (const off of [24, 36, 12, 30, 18, 42, 6, 48]) {
+      const x = k.t.x - off;
+      if (placed.some(p => Math.abs(p.x - x) < 6 && p.lo - 6 < k.hi && k.lo < p.hi + 6)) continue;
+      k.x = x; break;
+    }
+    if (k.x === undefined) k.x = k.t.x - 24;
+    placed.push(k);
+    for (const r of k.list) r.pts = r.pts.map(([x, y]) => [x === T ? k.x : x, y]);
+  }
+  return out;
+}
+// the runs of a route, without the ones of no length
+function segments(pts) {
+  const s = [];
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [[x1, y1], [x2, y2]] = [pts[i], pts[i + 1]];
+    if (x1 === x2 && y1 === y2) continue;
+    s.push([x1, y1, x2, y2]);
+  }
+  return s;
+}
+
+// ---- drawing --------------------------------------------------------------
+const view = $("#view"), paper = $("#paper"), ruler = $("#ruler");
+let routes = [], paperW = 0, paperH = 0, eraBands = [];
+function el(tag, cls, css) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (css) for (const k in css) e.style[k] = typeof css[k] === "number" ? css[k] + "px" : css[k];
+  return e;
+}
+// an era runs over the part of the paper its techs stand on; between two
+// eras the line is halfway across the gap
+function bands() {
+  const list = [];
+  for (const e of doc.eras) {
+    const ns = doc.nodes.filter(n => n.era === e.id);
+    if (!ns.length) continue;
+    list.push({ id: e.id, name: e.name, a: Math.min(...ns.map(n => n.x)), b: Math.max(...ns.map(n => n.x + TW)) });
+  }
+  list.sort((p, q) => p.a - q.a);
+  list.forEach((e, i) => {
+    e.x0 = i === 0 ? 0 : list[i - 1].x1;
+    const next = list[i + 1];
+    e.x1 = !next ? paperW : Math.max(e.x0 + GRID, next.a > e.b ? snap((e.b + next.a) / 2) : next.a - 12);
+  });
+  return list;
+}
+function drawPaper() {
+  const maxX = doc.nodes.reduce((m, n) => Math.max(m, n.x + TW), 0);
+  const maxY = doc.nodes.reduce((m, n) => Math.max(m, n.y + TH), 0);
+  paperW = Math.max(view.clientWidth, snap(maxX + 240));
+  paperH = Math.max(view.clientHeight - RULER - 1, snap(maxY + 192));
+  paper.style.width = paperW + "px"; paper.style.height = paperH + "px";
+  ruler.style.width = paperW + "px";
+
+  // the ruler names the eras; a dotted line parts them on the paper
+  eraBands = bands();
+  const rk = [], ek = [];
+  eraBands.forEach((e, i) => {
+    const b = el("div", "era", { left: e.x0, width: e.x1 - e.x0 });
+    const nm = el("span", "nm"); nm.textContent = e.name; b.append(nm);
+    rk.push(b);
+    if (i) ek.push(el("div", "eline", { left: e.x0 }));
+  });
+  for (let x = 12; x < paperW; x += 12) {
+    if (x % 24) continue;
+    rk.push(el("div", "tk" + (x % 120 === 0 ? " long" : ""), { left: x }));
+  }
+  ruler.replaceChildren(...rk);
+  $("#eras").replaceChildren(...ek);
+
+  // links: the selected tech's own last, so their highlight is on top
+  routes = route();
+  const lk = [], hot = [];
+  for (const r of routes) {
+    const on = sel && (r.l.from === sel || r.l.to === sel);
+    const into = on ? hot : lk;
+    for (const [x1, y1, x2, y2] of segments(r.pts)) {
+      if (y1 === y2) into.push(el("div", "ln h" + (on ? " on" : ""), { left: Math.min(x1, x2), top: y1, width: Math.abs(x2 - x1) + 1 }));
+      else into.push(el("div", "ln v" + (on ? " on" : ""), { left: x1, top: Math.min(y1, y2), height: Math.abs(y2 - y1) + 1 }));
+    }
+  }
+  // one arrow into a tech; lit when one of the links into it is
+  const heads = new Map();
+  for (const r of routes) {
+    const on = sel && (r.l.from === sel || r.l.to === sel);
+    const [tx, ty] = r.pts[r.pts.length - 1];
+    heads.set(r.t.id, { tx, ty, on: (heads.get(r.t.id) || {}).on || on });
+  }
+  for (const h of heads.values()) {
+    const a = el("div", "ah" + (h.on ? " on" : ""), { left: h.tx - 4, top: h.ty - 3 });
+    a.innerHTML = AH_HTML;
+    (h.on ? hot : lk).push(a);
+  }
+  $("#links").replaceChildren(...lk, ...hot);
+
+  // tiles
+  const tk = doc.nodes.map(n => {
+    const t = el("div", "tech" + (n.id === sel ? " sel" : ""), { left: n.x, top: n.y });
+    t.dataset.id = n.id;
+    t.innerHTML = iconSvg(n.icon, 32).replace("<svg", '<svg class="ico"') +
+      `<div class="nm"><span></span></div><div class="cost">${FLASK_SVG}${n.cost}</div>`;
+    t.querySelector(".nm span").textContent = n.name;
+    return t;
+  });
+  $("#tiles").replaceChildren(...tk);
+  drawOver();
+  $("#empty").hidden = doc.nodes.length > 0;
+}
+// the selection's handles and port, and the link being dragged
+function drawOver() {
+  const o = [];
+  const s = sel && byId(sel);
+  if (s) {
+    for (const [dx, dy] of [[0, 0], [TW - 1, 0], [0, TH - 1], [TW - 1, TH - 1]])
+      o.push(el("div", "hdl", { left: s.x + dx - 2, top: s.y + dy - 2 }));
+    const p = el("div", "port" + (drag && drag.kind === "link" ? " on" : ""), { left: s.x + TW - 4, top: s.y + TH / 2 - 4 });
+    p.innerHTML = "<i></i>";
+    o.push(p);
+  }
+  if (drag && drag.kind === "link" && drag.to) {
+    const f = byId(drag.from);
+    const x0 = f.x + TW, y0 = f.y + TH / 2, x1 = drag.to.x, y1 = drag.to.y;
+    const band = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    band.id = "band";
+    band.setAttribute("width", paperW); band.setAttribute("height", paperH);
+    band.innerHTML = `<line x1="${x0 + 0.5}" y1="${y0 + 0.5}" x2="${x1 + 0.5}" y2="${y1 + 0.5}"/>`;
+    o.push(band);
+  }
+  $("#over").replaceChildren(...o);
+  for (const t of $("#tiles").children) t.classList.toggle("drop", !!(drag && drag.kind === "link" && drag.ok === t.dataset.id));
+}
+
+// ---- the list (C) ------------------------------------------------------------
+function drawList() {
+  const list = $("#list"), rows = [];
+  for (const h of document.querySelectorAll("#toc-head .fl-h")) h.classList.toggle("sorted", h.dataset.sort === sortBy);
+  const cmp = sortBy === "name"
+    ? (a, b) => a.name.localeCompare(b.name) || a.cost - b.cost
+    : (a, b) => a.cost - b.cost || a.name.localeCompare(b.name);
+  for (const e of doc.eras) {
+    const ns = doc.nodes.filter(n => n.era === e.id).sort(cmp);
+    const shut = folded.has(e.id);
+    const r = el("div", "lr er");
+    r.dataset.era = e.id;
+    r.setAttribute("role", "treeitem");
+    r.setAttribute("aria-expanded", shut ? "false" : "true");
+    r.innerHTML = `<span class="tri">${shut ? FL_SHUT : FL_OPEN}</span><span class="c-name"><span class="ic">${FOLDER16}</span><span class="t"></span></span><span class="c-cost"></span>`;
+    r.querySelector(".t").textContent = e.name;
+    rows.push(r);
+    if (shut) continue;
+    for (const n of ns) {
+      const t = el("div", "lr tr" + (n.id === sel ? " sel" : ""));
+      t.dataset.id = n.id;
+      t.setAttribute("role", "treeitem");
+      t.innerHTML = `<span class="c-name"><span class="ic">${iconSvg(n.icon, 16)}</span><span class="t"></span></span><span class="c-cost">${n.cost}</span>`;
+      t.querySelector(".t").textContent = n.name;
+      rows.push(t);
+    }
+    if (!ns.length) { const z = el("div", "lr none"); z.textContent = "No techs"; rows.push(z); }
+  }
+  list.replaceChildren(...rows);
+}
+
+// ---- the Inspector (B) -----------------------------------------------------
+function drawInsp() {
+  const n = sel && byId(sel);
+  $("#i-none").hidden = !!n;
+  $("#i-body").hidden = !n;
+  $("#i-del").disabled = !n;
+  if (!n) return;
+  const era = eraOf(n.era);
+  $("#i-ico").innerHTML = `<span class="hico">${iconSvg(n.icon, 16)}</span>`;
+  $("#i-title").textContent = n.name || " ";
+  $("#i-sub").textContent = (era ? era.name : "") + ", cost " + n.cost;
+  const name = $("#i-name"), cost = $("#i-cost");
+  if (document.activeElement !== name || name.dataset.id !== n.id) name.value = n.name;
+  if (document.activeElement !== cost || cost.dataset.id !== n.id) cost.value = String(n.cost);
+  name.dataset.id = cost.dataset.id = n.id;
+  $("#i-era-name").textContent = era ? era.name : "";
+  $("#i-icon-ico").innerHTML = iconSvg(n.icon, 16);
+  $("#i-icon-name").textContent = ICON_NAMES[n.icon] || n.icon;
+  const needs = doc.links.filter(l => l.to === n.id).map(l => byId(l.from)).filter(Boolean);
+  const leads = doc.links.filter(l => l.from === n.id).map(l => byId(l.to)).filter(Boolean);
+  const row = (m, dir) => {
+    const d = el("div", "lrow");
+    d.dataset.id = m.id; d.dataset.dir = dir;
+    const e = eraOf(m.era);
+    d.innerHTML = `<span class="ic">${iconSvg(m.icon, 16)}</span><span class="n"></span><span class="e"></span><button class="ghost sm danger" title="Remove the link" aria-label="Remove the link">×</button>`;
+    d.querySelector(".n").textContent = m.name;
+    d.querySelector(".e").textContent = e ? e.name : "";
+    return d;
+  };
+  const hintEl = t => { const d = el("div", "hint"); d.textContent = t; return d; };
+  $("#needs").replaceChildren(...needs.map(m => row(m, "needs")), ...(needs.length ? [] : [hintEl("To add a tech here, drag a link from it into " + n.name + ".")]));
+  $("#leads").replaceChildren(...leads.map(m => row(m, "leads")), ...(leads.length ? [] : [hintEl("To add a tech here, drag a link from " + n.name + " into it.")]));
+  const count = k => k + (k === 1 ? " tech" : " techs");
+  $("#needs-c").textContent = count(needs.length);
+  $("#leads-c").textContent = count(leads.length);
+}
+
+// ---- the Navigator (D) -----------------------------------------------------
+const nav = $("#nav"), map = $("#map");
+let mapScale = 1;
+function drawNav() {
+  if (nav.hidden) return;
+  const MW = 168, MAXH = 150;
+  const s = Math.min(MW / paperW, MAXH / paperH);
+  mapScale = s;
+  const mw = Math.max(20, Math.round(paperW * s)), mh = Math.max(20, Math.round(paperH * s));
+  map.style.width = mw + 2 + "px"; map.style.height = mh + 2 + "px";
+  const R = Math.round, parts = [];
+  eraBands.forEach((b, i) => parts.push(el("div", "mb" + (i % 2 ? " alt" : ""), { left: R(b.x0 * s), width: R(b.x1 * s) - R(b.x0 * s) })));
+  for (const r of routes) for (const [x1, y1, x2, y2] of segments(r.pts)) {
+    if (y1 === y2) parts.push(el("div", "ml", { left: R(Math.min(x1, x2) * s), top: R(y1 * s), width: Math.max(1, R(Math.abs(x2 - x1) * s)), height: 0, borderTopWidth: 1 }));
+    else parts.push(el("div", "ml", { left: R(x1 * s), top: R(Math.min(y1, y2) * s), height: Math.max(1, R(Math.abs(y2 - y1) * s)), width: 0, borderLeftWidth: 1 }));
+  }
+  for (const n of doc.nodes) {
+    const l = R(n.x * s), t = R(n.y * s);
+    parts.push(el("div", "mc" + (n.id === sel ? " sel" : ""), { left: l, top: t, width: Math.max(2, R((n.x + TW) * s) - l), height: Math.max(2, R((n.y + TH) * s) - t) }));
+  }
+  const v = el("div", "mv");
+  v.id = "mv";
+  parts.push(v);
+  map.replaceChildren(...parts);
+  drawNavView();
+}
+function drawNavView() {
+  const v = $("#mv");
+  if (nav.hidden || !v) return;
+  const s = mapScale, R = Math.round;
+  const l = R(view.scrollLeft * s), t = R(view.scrollTop * s);
+  v.style.left = l + "px"; v.style.top = t + "px";
+  v.style.width = Math.max(4, R((view.scrollLeft + view.clientWidth) * s) - l) + "px";
+  v.style.height = Math.max(4, R((view.scrollTop + view.clientHeight - RULER) * s) - t) + "px";
+}
+
+// ---- the whole page --------------------------------------------------------
+function drawStatus() {
+  if (!doc) return;
+  $("#st-left").textContent = `${doc.nodes.length} ${doc.nodes.length === 1 ? "tech" : "techs"}, ${doc.links.length} ${doc.links.length === 1 ? "link" : "links"}`;
+  $("#st-hint").textContent = hint || TOOL_HINT[tool];
+  const r = $("#st-right");
+  r.classList.toggle("err", /^Couldn/.test(note));
+  r.textContent = note || (isDirty() ? "Edited" : path ? "Saved" : "Not saved yet");
+}
+let titleSaid = null;
+function sayTitle() {
+  const t = docName();
+  if (t === titleSaid) return;
+  titleSaid = t;
+  if (IN_DESK) parent.postMessage({ exe: "title", title: t }, location.origin);
+  else document.title = "Tech Trees — " + t;
+}
+function render(full) {
+  drawPaper(); drawList(); drawInsp(); drawNav(); drawStatus(); sayTitle();
+  scrollFlags(view);
+  keepDraftSoon();
+}
+
+// ---- scroll bars: OS 9's end merges need the desk's flags ----------------
+function scrollFlags(e) {
+  e.classList.toggle("scrolled-y", e.scrollTop >= 1);
+  e.classList.toggle("at-y-end", e.scrollTop >= 1 && e.scrollTop >= e.scrollHeight - e.clientHeight - 1);
+  e.classList.toggle("scrolled-x", e.scrollLeft >= 1);
+  e.classList.toggle("at-x-end", e.scrollLeft >= 1 && e.scrollLeft >= e.scrollWidth - e.clientWidth - 1);
+}
+document.addEventListener("scroll", e => {
+  if (!(e.target instanceof Element)) return;
+  scrollFlags(e.target);
+  if (e.target === view) { drawNavView(); keepDraftSoon(); }
+}, { capture: true, passive: true });
+
+function revealTech(n) {
+  if (!n) return;
+  const vw = view.clientWidth, vh = view.clientHeight - RULER;
+  const inX = n.x >= view.scrollLeft && n.x + TW <= view.scrollLeft + vw;
+  const inY = n.y >= view.scrollTop && n.y + TH <= view.scrollTop + vh;
+  if (inX && inY) return;
+  if (!inX) view.scrollLeft = Math.max(0, n.x + TW / 2 - vw / 2);
+  if (!inY) view.scrollTop = Math.max(0, n.y + TH / 2 - vh / 2);
+}
+
+// ---- the tools -----------------------------------------------------------
+function setTool(k) {
+  tool = k;
+  for (const b of document.querySelectorAll("button.tool")) {
+    b.classList.toggle("on", b.dataset.tool === k);
+    b.setAttribute("aria-pressed", b.dataset.tool === k ? "true" : "false");
+  }
+  drawStatus();
+}
+$("#tools").append(...TOOLS.map(([k, name, key]) => {
+  const b = el("button", "tool");
+  b.type = "button"; b.dataset.tool = k;
+  b.title = `${name} (${key})`;
+  b.setAttribute("aria-label", name);
+  b.innerHTML = glyph(ART[k]);
+  b.addEventListener("click", () => setTool(k));
+  return b;
+}));
+
+// ---- the paper's pointer --------------------------------------------------
+let drag = null;
+function toPaper(e) {
+  const r = paper.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+function tileAt(p) {
+  for (let i = doc.nodes.length - 1; i >= 0; i--) {
+    const n = doc.nodes[i];
+    if (p.x >= n.x && p.x < n.x + TW && p.y >= n.y && p.y < n.y + TH) return n;
+  }
+  return null;
+}
+function onPort(p) {
+  const s = sel && byId(sel);
+  return s && Math.abs(p.x - (s.x + TW)) <= 7 && Math.abs(p.y - (s.y + TH / 2)) <= 7;
+}
+function linksAt(p) {
+  const hits = new Set();
+  for (const r of routes) for (const [x1, y1, x2, y2] of segments(r.pts)) {
+    const lx = Math.min(x1, x2) - 4, hx = Math.max(x1, x2) + 4, ly = Math.min(y1, y2) - 4, hy = Math.max(y1, y2) + 4;
+    if (p.x >= lx && p.x <= hx && p.y >= ly && p.y <= hy) hits.add(r.l);
+  }
+  // the arrow into a tech is every one of its links': it says nothing alone
+  return [...hits];
+}
+view.addEventListener("pointerdown", e => {
+  if (e.button !== 0 && e.pointerType === "mouse") return;
+  const vr = view.getBoundingClientRect();
+  // the scroll bars and the ruler are not the paper
+  if (e.clientX - vr.left >= view.clientWidth || e.clientY - vr.top >= view.clientHeight) return;
+  if (e.clientY - vr.top < RULER) return;
+  view.focus({ preventScroll: true });
+  const p = toPaper(e), hit = tileAt(p);
+  const start = { x: e.clientX, y: e.clientY, sl: view.scrollLeft, st: view.scrollTop, id: e.pointerId };
+  if (tool !== "hand" && onPort(p)) {
+    drag = { kind: "link", from: sel, to: p, ok: null, ...start };
+  } else if (tool === "eraser") {
+    if (hit) { deleteTech(hit.id); return; }
+    const ls = linksAt(p);
+    if (ls.length === 1) {
+      const l = ls[0];
+      change(() => { doc.links = doc.links.filter(x => x !== l); });
+    } else if (ls.length > 1) { hint = "Links meet here: click the part of the link that is its own."; drawStatus(); hint = ""; }
+    return;
+  } else if (tool === "tech" && !hit) {
+    // the press must not take the keyboard back from the Name field
+    e.preventDefault();
+    addTech(p.x - TW / 2, p.y - TH / 2);
+    setTool("arrow");
+    focusName();
+    return;
+  } else if (tool === "link" && hit) {
+    if (sel !== hit.id) { sel = hit.id; render(); }
+    drag = { kind: "link", from: hit.id, to: p, ok: null, ...start };
+  } else if ((tool === "arrow" || tool === "tech") && hit) {
+    if (sel !== hit.id) { sel = hit.id; render(); }
+    drag = { kind: "move", tid: hit.id, dx: p.x - hit.x, dy: p.y - hit.y, ox: hit.x, oy: hit.y, moved: false, ...start };
+  } else {
+    if (tool === "arrow" && sel && !hit) { sel = null; render(); }
+    drag = { kind: "pan", ...start };
+  }
+  view.setPointerCapture(e.pointerId);
+  e.preventDefault();
+  if (drag.kind === "link") { drawOver(); linkHint(); }
+});
+let raf = 0;
+view.addEventListener("pointermove", e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (drag.kind === "pan") {
+    view.scrollLeft = drag.sl - (e.clientX - drag.x);
+    view.scrollTop = drag.st - (e.clientY - drag.y);
+    return;
+  }
+  edgeScroll(e);
+  const p = toPaper(e);
+  if (drag.kind === "move") {
+    const n = byId(drag.tid);
+    if (!n) return;
+    const x = Math.max(0, snap(p.x - drag.dx)), y = Math.max(0, snap(p.y - drag.dy));
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
+    if (!drag.moved) { drag.moved = true; undoStack.push(serialize(doc)); redoStack.length = 0; lastEdit = { key: null, at: 0 }; }
+    if (x === n.x && y === n.y) return;
+    n.x = x; n.y = y;
+  } else if (drag.kind === "link") {
+    drag.to = p;
+    const t = tileAt(p);
+    drag.over = t && t.id !== drag.from ? t.id : null;
+    drag.ok = drag.over && linkVerdict(drag.from, drag.over) === "ok" ? drag.over : null;
+    linkHint();
+  }
+  if (!raf) raf = requestAnimationFrame(() => {
+    raf = 0;
+    if (!drag) return;
+    if (drag.kind === "move") { drawPaper(); drawNav(); }
+    else drawOver();
+  });
+});
+function linkHint() {
+  const f = byId(drag.from), t = drag.over && byId(drag.over);
+  if (!t) hint = `Drop on the tech that needs ${f.name}.`;
+  else {
+    const v = linkVerdict(drag.from, drag.over);
+    hint = v === "ok" ? `Drop on ${t.name} to make it need ${f.name}.`
+      : v === "has" ? `${t.name} needs ${f.name} already.`
+      : `${f.name} needs ${t.name}, so ${t.name} cannot need ${f.name}.`;
+  }
+  drawStatus();
+}
+function endDrag(e, cancel) {
+  if (!drag || (e && e.pointerId !== drag.id)) return;
+  const d = drag;
+  drag = null; hint = "";
+  if (d.kind === "link" && d.ok && !cancel) {
+    change(() => doc.links.push({ from: d.from, to: d.ok }));
+  } else if (d.kind === "move" && d.moved) {
+    if (cancel) { const n = byId(d.tid); n.x = d.ox; n.y = d.oy; undoStack.pop(); }
+    render();
+  } else { drawOver(); drawStatus(); }
+}
+view.addEventListener("pointerup", e => endDrag(e));
+view.addEventListener("pointercancel", e => endDrag(e, true));
+// a drag held near an edge of the view moves the paper under it
+function edgeScroll(e) {
+  const r = view.getBoundingClientRect(), m = 20, k = 12;
+  if (e.clientX < r.left + m) view.scrollLeft -= k;
+  else if (e.clientX > r.left + view.clientWidth - m) view.scrollLeft += k;
+  if (e.clientY < r.top + RULER + m) view.scrollTop -= k;
+  else if (e.clientY > r.top + view.clientHeight - m) view.scrollTop += k;
+}
+view.addEventListener("dblclick", e => {
+  if (tool !== "arrow") return;
+  const vr = view.getBoundingClientRect();
+  if (e.clientY - vr.top < RULER) return;
+  const p = toPaper(e), hit = tileAt(p);
+  if (hit) { select(hit.id); focusName(); }
+  else { addTech(p.x - TW / 2, p.y - TH / 2); focusName(); }
+});
+function focusName() {
+  if (document.body.classList.contains("insp-off")) togglePanel("insp", true);
+  // at once, so that what is typed next goes into it
+  const f = $("#i-name");
+  f.focus(); f.select();
+}
+
+// ---- keys ------------------------------------------------------------------
+document.addEventListener("keydown", e => {
+  // a dialog is up: its keys are its own; Escape from outside its panel is its Cancel
+  const veil = document.querySelector(".veil.on");
+  if (veil) {
+    if (e.key === "Escape" && !veil.querySelector(".dlg").contains(e.target)) { const c = veil.querySelector('[id$="-cancel"]'); if (c) c.click(); }
+    return;
+  }
+  const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && !e.altKey && e.key.toLowerCase() === "s") { e.preventDefault(); save(); return; }
+  if (typing) {
+    if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); e.target.blur(); view.focus({ preventScroll: true }); }
+    return;
+  }
+  if (mod && !e.altKey && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && !e.altKey && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
+  if (mod || e.altKey) return;
+  if (drag && e.key === "Escape") { endDrag(null, true); return; }
+  if (e.key === "Escape" && sel) { select(null); return; }
+  if ((e.key === "Delete" || e.key === "Backspace") && sel) { e.preventDefault(); deleteTech(sel); return; }
+  const n = sel && byId(sel);
+  const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  if (arrows[e.key]) {
+    if (document.activeElement === $("#list")) { e.preventDefault(); stepList(arrows[e.key][1]); return; }
+    if (n) {
+      e.preventDefault();
+      const [dx, dy] = arrows[e.key], k = e.shiftKey ? GRID * 5 : GRID;
+      change(() => { n.x = Math.max(0, n.x + dx * k); n.y = Math.max(0, n.y + dy * k); }, "nudge:" + n.id);
+      revealTech(n);
+    }
+    return;
+  }
+  const t = TOOLS.find(x => x[2] === e.key.toUpperCase());
+  if (t && e.key.length === 1) setTool(t[0]);
+});
+function stepList(d) {
+  const ids = [...$("#list").querySelectorAll(".lr.tr")].map(r => r.dataset.id);
+  if (!ids.length || !d) return;
+  const i = ids.indexOf(sel);
+  const j = i < 0 ? (d > 0 ? 0 : ids.length - 1) : Math.max(0, Math.min(ids.length - 1, i + d));
+  select(ids[j], true);
+  const row = $("#list").querySelector(`.lr.tr[data-id="${CSS.escape(ids[j])}"]`);
+  if (row) row.scrollIntoView({ block: "nearest" });
+}
+
+// ---- the list's presses ------------------------------------------------------
+$("#list").addEventListener("pointerdown", e => {
+  const row = e.target.closest(".lr");
+  if (!row) return;
+  if (row.classList.contains("er")) {
+    const id = row.dataset.era;
+    if (e.target.closest(".tri")) {
+      folded.has(id) ? folded.delete(id) : folded.add(id);
+      drawList(); keepDraftSoon();
+      return;
+    }
+    const b = eraBands.find(x => x.id === id);
+    if (b) view.scrollLeft = Math.max(0, b.x0);
+    return;
+  }
+  // a second press on the selected row draws nothing anew, so its
+  // double click still lands on the row
+  if (row.dataset.id) { if (sel !== row.dataset.id) select(row.dataset.id, true); else revealTech(byId(sel)); }
+});
+$("#list").addEventListener("dblclick", e => {
+  const row = e.target.closest(".lr");
+  if (!row) return;
+  if (row.classList.contains("er")) {
+    const id = row.dataset.era;
+    folded.has(id) ? folded.delete(id) : folded.add(id);
+    drawList();
+  } else if (row.dataset.id) focusName();
+});
+$("#toc-head").addEventListener("click", e => {
+  const h = e.target.closest(".fl-h[data-sort]");
+  if (!h) return;
+  sortBy = h.dataset.sort;
+  drawList(); keepDraftSoon();
+});
+
+// ---- the Inspector's fields --------------------------------------------------
+$("#i-name").addEventListener("input", e => {
+  const n = byId(e.target.dataset.id);
+  if (!n) return;
+  change(() => { n.name = e.target.value; }, "name:" + n.id);
+});
+$("#i-cost").addEventListener("input", e => {
+  const n = byId(e.target.dataset.id);
+  if (!n) return;
+  const digits = e.target.value.replace(/[^0-9]/g, "").slice(0, 9);
+  if (digits !== e.target.value) e.target.value = digits;
+  change(() => { n.cost = digits ? parseInt(digits, 10) : 0; }, "cost:" + n.id);
+});
+$("#i-cost").addEventListener("blur", e => { const n = byId(e.target.dataset.id); if (n) e.target.value = String(n.cost); });
+for (const id of ["#needs", "#leads"]) {
+  $(id).addEventListener("click", e => {
+    const row = e.target.closest(".lrow");
+    if (!row) return;
+    const n = sel && byId(sel);
+    if (e.target.closest("button")) {
+      const [from, to] = row.dataset.dir === "needs" ? [row.dataset.id, n.id] : [n.id, row.dataset.id];
+      change(() => { doc.links = doc.links.filter(l => !(l.from === from && l.to === to)); });
+      return;
+    }
+    select(row.dataset.id, true);
+  });
+}
+$("#i-add").addEventListener("click", () => {
+  const s = sel && byId(sel);
+  let x, y;
+  if (s) [x, y] = freeSpot(s.x + 180, s.y);
+  else [x, y] = freeSpot(snap(view.scrollLeft + view.clientWidth / 2 - TW / 2), snap(view.scrollTop + (view.clientHeight - RULER) / 2 - TH / 2));
+  const n = addTech(x, y);
+  revealTech(n);
+  focusName();
+});
+$("#i-del").addEventListener("click", () => { if (sel) deleteTech(sel); });
+
+// the era pop-up: the tree's eras, then Edit Eras…
+const eraMenu = $("#era-menu");
+platinumMenu(eraMenu, {
+  button: $("#i-era"), anchor: $("#i-era-wrap"),
+  fill() {
+    const n = sel && byId(sel);
+    const rows = doc.eras.map(e => {
+      const r = el("div", "dd-item");
+      r.setAttribute("role", "option");
+      r.dataset.era = e.id;
+      r.setAttribute("aria-selected", n && n.era === e.id ? "true" : "false");
+      if (n && n.era === e.id) r.innerHTML = platinumMenu.check;
+      r.append(e.name);
+      return r;
+    });
+    const edit = el("div", "dd-item");
+    edit.dataset.act = "eras";
+    edit.textContent = "Edit Eras…";
+    eraMenu.replaceChildren(...rows, platinumMenu.row("-"), edit);
+  },
+  current: () => [...eraMenu.querySelectorAll(".dd-item")].find(r => r.getAttribute("aria-selected") === "true"),
+  pick(row) {
+    if (row.dataset.act === "eras") { openEras(); return; }
+    const n = sel && byId(sel);
+    if (n && n.era !== row.dataset.era) change(() => { n.era = row.dataset.era; });
+  },
+});
+// the icon pop-up: every picture, beside its name
+const iconMenu = $("#icon-menu");
+platinumMenu(iconMenu, {
+  button: $("#i-icon"), anchor: $("#i-icon-wrap"),
+  fill() {
+    const n = sel && byId(sel);
+    iconMenu.replaceChildren(...ICON_KEYS.map(k => {
+      const r = el("div", "dd-item");
+      r.setAttribute("role", "option");
+      r.dataset.icon = k;
+      r.setAttribute("aria-selected", n && n.icon === k ? "true" : "false");
+      r.innerHTML = platinumMenu.check + `<span class="dd-ico">${iconSvg(k, 16)}</span>`;
+      r.querySelector(".dd-chk").hidden = !(n && n.icon === k);
+      r.append(ICON_NAMES[k]);
+      return r;
+    }));
+  },
+  current: () => [...iconMenu.children].find(r => r.getAttribute("aria-selected") === "true"),
+  pick(row) {
+    const n = sel && byId(sel);
+    if (n && n.icon !== row.dataset.icon) change(() => { n.icon = row.dataset.icon; });
+  },
+});
+
+// ---- Edit Eras… --------------------------------------------------------------
+let eraWork = null;
+function openEras() {
+  eraWork = doc.eras.map(e => ({ id: e.id, name: e.name }));
+  drawEras();
+  $("#edlg-wrap").classList.add("on");
+  const f = $("#elist input");
+  if (f) f.focus();
+}
+function drawEras() {
+  const rows = eraWork.map((e, i) => {
+    const r = el("div", "erow");
+    r.innerHTML = `<span class="n">${i + 1}</span><input type="text" autocomplete="off" spellcheck="false"><button class="ghost sm" data-act="up" aria-label="Move up" title="Move up">↑</button><button class="ghost sm" data-act="down" aria-label="Move down" title="Move down">↓</button><button class="ghost sm danger" data-act="del" aria-label="Delete" title="Delete">×</button>`;
+    const f = r.querySelector("input");
+    f.value = e.name;
+    f.addEventListener("input", () => { e.name = f.value; });
+    r.querySelector('[data-act="up"]').disabled = i === 0;
+    r.querySelector('[data-act="down"]').disabled = i === eraWork.length - 1;
+    r.querySelector('[data-act="del"]').disabled = eraWork.length === 1;
+    r.addEventListener("click", ev => {
+      const b = ev.target.closest("button");
+      if (!b) return;
+      const a = b.dataset.act;
+      if (a === "up" && i > 0) [eraWork[i - 1], eraWork[i]] = [eraWork[i], eraWork[i - 1]];
+      else if (a === "down" && i < eraWork.length - 1) [eraWork[i + 1], eraWork[i]] = [eraWork[i], eraWork[i + 1]];
+      else if (a === "del" && eraWork.length > 1) eraWork.splice(i, 1);
+      drawEras();
+    });
+    return r;
+  });
+  $("#elist").replaceChildren(...rows);
+}
+$("#e-add").addEventListener("click", () => {
+  eraWork.push({ id: uid("e"), name: "Era " + (eraWork.length + 1) });
+  drawEras();
+  const fs = $("#elist").querySelectorAll("input");
+  const f = fs[fs.length - 1];
+  f.focus(); f.select();
+});
+function closeEras() { $("#edlg-wrap").classList.remove("on"); eraWork = null; }
+function okEras() {
+  const work = eraWork.map((e, i) => ({ id: e.id, name: e.name.trim() || "Era " + (i + 1) }));
+  const keep = new Set(work.map(e => e.id));
+  const old = doc.eras.map(e => e.id);
+  closeEras();
+  change(() => {
+    // a deleted era's techs go to the era above it in the old order that is kept
+    for (const n of doc.nodes) {
+      if (keep.has(n.era)) continue;
+      let i = old.indexOf(n.era), to = null;
+      for (let k = i - 1; k >= 0 && !to; k--) if (keep.has(old[k])) to = old[k];
+      for (let k = i + 1; k < old.length && !to; k++) if (keep.has(old[k])) to = old[k];
+      n.era = to || work[0].id;
+    }
+    doc.eras = work;
+  });
+}
+$("#edlg-cancel").addEventListener("click", closeEras);
+$("#edlg-ok").addEventListener("click", okEras);
+$("#edlg").addEventListener("keydown", e => {
+  e.stopPropagation();
+  if (e.key === "Enter") { e.preventDefault(); okEras(); }
+  else if (e.key === "Escape") closeEras();
+});
+
+// ---- the Workspace -----------------------------------------------------------
+async function api(url, opts = {}) {
+  opts.headers = Object.assign({}, opts.headers);
+  if (TOKEN) opts.headers["Authorization"] = "Bearer " + TOKEN;
+  opts.headers["X-Exe-Client"] = CLIENT;
+  const r = await fetch(url, opts);
+  if (!r.ok && r.status !== 404) throw new Error("HTTP " + r.status);
+  return r;
+}
+const encPath = p => p.split("/").map(encodeURIComponent).join("/");
+const wsUrl = p => "/v1/workspace/" + encPath(p);
+async function readTree(p) {
+  const r = await api(wsUrl(p));
+  if (r.status === 404) throw new Error("the file is gone");
+  let d;
+  try { d = JSON.parse(await r.text()); } catch (err) { throw new Error("the file is not JSON"); }
+  return normalize(d);
+}
+// a tree read from a file replaces the one on screen; nothing changes when
+// the read fails
+async function openPath(p, view0) {
+  const d = await readTree(p);
+  setDoc(d, p, view0);
+}
+function setDoc(d, p, view0) {
+  doc = d; path = p;
+  // the file as saved: what a kept draft says it was, else this tree
+  savedJSON = (view0 && view0.saved) || serialize(doc);
+  undoStack.length = 0; redoStack.length = 0;
+  lastEdit = { key: null, at: 0 };
+  sel = view0 && view0.sel && byId(view0.sel) ? view0.sel : null;
+  folded.clear();
+  for (const id of (view0 && view0.folded) || []) folded.add(id);
+  note = "";
+  render();
+  view.scrollLeft = (view0 && view0.sx) || 0;
+  view.scrollTop = (view0 && view0.sy) || 0;
+  drawNavView();
+  keepDraft();
+}
+async function writeTree(p) {
+  doc.title = fileStem(p);
+  const body = serialize(doc);
+  note = "Saving…"; drawStatus();
+  try {
+    await api(wsUrl(p), { method: "PUT", body, headers: { "Content-Type": "application/json" } });
+  } catch (err) {
+    note = "Couldn’t save: " + err.message; drawStatus();
+    throw err;
+  }
+  path = p; savedJSON = body; note = "";
+  render();
+  keepDraft();
+}
+async function save() {
+  if (!path) return openFileDlg("save");
+  try { await writeTree(path); return true; } catch (err) { return false; }
+}
+// before the tree on screen goes away: Save, Don't Save or Cancel
+function askSave(words) {
+  if (!isDirty()) return Promise.resolve(true);
+  return new Promise(res => {
+    $("#ask-text").textContent = `Save changes to “${docName()}” ${words}?`;
+    $("#ask-ico").innerHTML = iconSvg("bulb", 32);
+    const wrap = $("#ask-wrap");
+    wrap.classList.add("on");
+    $("#ask-yes").focus();
+    const done = async v => {
+      wrap.classList.remove("on");
+      $("#ask-yes").onclick = $("#ask-no").onclick = $("#ask-cancel").onclick = null;
+      $("#ask").onkeydown = null;
+      if (v === "yes") res(await save());
+      else res(v === "no");
+    };
+    $("#ask-yes").onclick = () => done("yes");
+    $("#ask-no").onclick = () => done("no");
+    $("#ask-cancel").onclick = () => done("cancel");
+    $("#ask").onkeydown = e => {
+      e.stopPropagation();
+      if (e.key === "Escape") done("cancel");
+      else if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement && e.target !== $("#ask-yes"))) { e.preventDefault(); done("yes"); }
+    };
+  });
+}
+$("#b-new").addEventListener("click", async () => {
+  if (!(await askSave("before you start a new tree"))) return;
+  setDoc(blankTree(), null);
+});
+$("#b-open").addEventListener("click", async () => {
+  if (!(await askSave("before you open another tree"))) return;
+  openFileDlg("open");
+});
+$("#b-save").addEventListener("click", () => save());
+$("#b-saveas").addEventListener("click", () => openFileDlg("save"));
+
+// ---- Open… / Save dialog (Paint's, for JSON) -------------------------------------
+const fwrap = $("#fdlg-wrap"), flist = $("#flist"), fname = $("#fdlg-name"), fok = $("#fdlg-ok"), ferr = $("#fdlg-err");
+let fmode = null, fentries = [], fsel = null, fbusy = false, fdone = null;
+function cleanName(s) {
+  let n = String(s || "").replace(/[\/\\:\u0000-\u001f]/g, "").trim();
+  n = n.replace(/^[.\s]+/, "");
+  if (!n) return "";
+  return /\.json$/i.test(n) ? n : n + ".json";
+}
+function fmtWhen(t) {
+  const d = new Date(t);
+  return d.toDateString() === new Date().toDateString()
+    ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+    : d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+}
+async function listTrees() {
+  const r = await api("/v1/workspace?dir=" + encodeURIComponent(WS_DIR));
+  if (r.status === 404) return []; // the folder comes with the first save
+  const data = await r.json();
+  return (data.entries || []).filter(e => !e.dir && /\.json$/i.test(e.name)).sort((a, b) => a.name.localeCompare(b.name));
+}
+function syncOk() {
+  if (fmode === "save") {
+    const n = cleanName(fname.value);
+    fok.textContent = fentries.some(e => e.name === n) ? "Replace" : "Save";
+    fok.disabled = fbusy || !n;
+  } else {
+    fok.textContent = "Open";
+    fok.disabled = fbusy || !fsel;
+  }
+}
+function selectFile(name) {
+  fsel = name;
+  for (const r of flist.querySelectorAll(".frow")) r.classList.toggle("sel", r.dataset.name === name);
+  if (fmode === "save" && name) fname.value = name;
+  syncOk();
+}
+function drawFiles() {
+  if (!fentries.length) {
+    const r = el("div", "frow muted");
+    r.textContent = "No tech trees yet";
+    flist.replaceChildren(r);
+    return;
+  }
+  flist.replaceChildren(...fentries.map(e => {
+    const r = el("div", "frow");
+    r.dataset.name = e.name;
+    r.innerHTML = '<span class="fn"></span><span class="fm"></span>';
+    r.firstChild.textContent = e.name.replace(/\.json$/i, "");
+    r.lastChild.textContent = e.modified ? fmtWhen(e.modified) : "";
+    r.addEventListener("pointerdown", () => selectFile(e.name));
+    r.addEventListener("dblclick", () => { selectFile(e.name); fdlgOk(); });
+    return r;
+  }));
+}
+function openFileDlg(mode) {
+  return new Promise(async res => {
+    fdone = res;
+    fmode = mode; fsel = null; fentries = []; fbusy = false;
+    ferr.textContent = "";
+    $("#fdlg-title").textContent = mode === "save" ? "Save Tech Tree" : "Open Tech Tree";
+    $("#fdlg-namerow").hidden = mode !== "save";
+    fname.value = mode === "save" ? docName() + ".json" : "";
+    flist.replaceChildren();
+    syncOk();
+    fwrap.classList.add("on");
+    if (mode === "save") { fname.focus(); fname.setSelectionRange(0, fname.value.replace(/\.json$/i, "").length); }
+    else $("#fdlg").focus();
+    try { fentries = await listTrees(); }
+    catch (err) { ferr.textContent = "Couldn’t list the folder: " + err.message; }
+    if (fmode !== mode) return;
+    drawFiles();
+    if (mode === "save") {
+      const n = cleanName(fname.value);
+      if (fentries.some(e => e.name === n)) selectFile(n);
+    } else if (path && fentries.some(e => WS_DIR + "/" + e.name === path)) selectFile(path.split("/").pop());
+    syncOk();
+  });
+}
+function closeFileDlg(ok) {
+  fwrap.classList.remove("on");
+  fmode = null;
+  const d = fdone; fdone = null;
+  if (d) d(!!ok);
+  view.focus({ preventScroll: true });
+}
+async function fdlgOk() {
+  if (fok.disabled || fbusy) return;
+  const name = fmode === "save" ? cleanName(fname.value) : fsel;
+  if (!name) return;
+  fbusy = true; syncOk(); ferr.textContent = "";
+  try {
+    if (fmode === "save") await writeTree(WS_DIR + "/" + name);
+    else await openPath(WS_DIR + "/" + name);
+    fbusy = false;
+    closeFileDlg(true);
+    return;
+  } catch (err) {
+    ferr.textContent = (fmode === "save" ? "Couldn’t save: " : "Couldn’t open: ") + err.message;
+    if (fmode === "save") { note = ""; drawStatus(); }
+  }
+  fbusy = false; syncOk();
+  // the button went dim while it worked: the keyboard goes back to the dialog
+  if (fwrap.classList.contains("on") && !$("#fdlg").contains(document.activeElement)) $("#fdlg").focus();
+}
+$("#fdlg-cancel").addEventListener("click", () => closeFileDlg(false));
+fok.addEventListener("click", fdlgOk);
+fname.addEventListener("input", () => { fsel = null; for (const r of flist.querySelectorAll(".frow.sel")) r.classList.remove("sel"); syncOk(); });
+$("#fdlg").addEventListener("keydown", e => {
+  e.stopPropagation();
+  if (e.key === "Enter") { e.preventDefault(); fdlgOk(); }
+  else if (e.key === "Escape") closeFileDlg(false);
+  else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && fentries.length && e.target !== fname) {
+    e.preventDefault();
+    const i = fentries.findIndex(x => x.name === fsel);
+    const j = e.key === "ArrowDown" ? Math.min(fentries.length - 1, i + 1) : Math.max(0, i - 1);
+    selectFile(fentries[j].name);
+    flist.children[j].scrollIntoView({ block: "nearest" });
+  }
+});
+
+// ---- the unsaved tree, kept on this device ---------------------------------
+// The desk reloads a window when the app's files change, and a closed
+// window can be reloaded too: the tree on screen, saved or not, is kept in
+// the page's storage and comes back on the next load.
+let draftTimer = 0;
+function keepDraft() {
+  clearTimeout(draftTimer); draftTimer = 0;
+  if (!doc) return;
+  const dirty = isDirty();
+  try {
+    localStorage.setItem(KEY + "draft", JSON.stringify({
+      v: 1, path, dirty, doc: dirty || !path ? doc : null, saved: dirty ? savedJSON : null,
+      sel, sx: view.scrollLeft, sy: view.scrollTop, folded: [...folded], sortBy, at: Date.now(),
+    }));
+  } catch (err) { /* storage full or off: the tree stays on screen */ }
+}
+function keepDraftSoon() { if (!draftTimer) draftTimer = setTimeout(keepDraft, 400); }
+function readDraft() {
+  try { const d = JSON.parse(localStorage.getItem(KEY + "draft") || "null"); return d && d.v === 1 ? d : null; }
+  catch (err) { return null; }
+}
+window.addEventListener("pagehide", keepDraft);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") keepDraft(); });
+
+// ---- the panels: the list, the Inspector, the Navigator ---------------------
+const NARROW_AT = 720;
+const ui = (() => { try { return JSON.parse(localStorage.getItem(KEY + (MOBILE ? "ui.phone" : "ui")) || "{}"); } catch (err) { return {}; } })();
+function keepUi() { try { localStorage.setItem(KEY + (MOBILE ? "ui.phone" : "ui"), JSON.stringify(ui)); } catch (err) {} }
+function togglePanel(k, on) {
+  if (on === undefined) on = !ui[k];
+  ui[k] = on;
+  // on a narrow window only one side panel stands over the paper at a time
+  if (on && document.body.classList.contains("narrow") && (k === "toc" || k === "insp")) ui[k === "toc" ? "insp" : "toc"] = false;
+  keepUi();
+  panels();
+}
+function panels() {
+  document.body.classList.toggle("toc-off", !ui.toc);
+  document.body.classList.toggle("insp-off", !ui.insp);
+  $("#b-toc").classList.toggle("on", !!ui.toc);
+  $("#b-insp").classList.toggle("on", !!ui.insp);
+  $("#b-nav").classList.toggle("on", !!ui.nav);
+  for (const [b, k] of [["#b-toc", "toc"], ["#b-insp", "insp"], ["#b-nav", "nav"]]) $(b).setAttribute("aria-pressed", ui[k] ? "true" : "false");
+  nav.hidden = !ui.nav;
+  placeNav();
+  if (doc) { drawPaper(); drawNav(); scrollFlags(view); }
+}
+function narrowCheck() {
+  const was = document.body.classList.contains("narrow");
+  const now = MOBILE || window.innerWidth < NARROW_AT;
+  document.body.classList.toggle("narrow", now);
+  if (now && !was && ui.toc && ui.insp) { ui.toc = false; }
+}
+$("#b-toc").addEventListener("click", () => togglePanel("toc"));
+$("#b-insp").addEventListener("click", () => togglePanel("insp"));
+$("#b-nav").addEventListener("click", () => togglePanel("nav"));
+$("#nav-close").addEventListener("click", () => togglePanel("nav", false));
+// the Navigator keeps its distance from the stage's right and bottom edges
+function placeNav() {
+  if (nav.hidden) return;
+  const st = $("#stage"), w = st.clientWidth, h = st.clientHeight;
+  const r = Math.max(19, Math.min(w - nav.offsetWidth - 4, ui.navR == null ? 23 : ui.navR));
+  const b = Math.max(19, Math.min(h - nav.offsetHeight - 4, ui.navB == null ? 23 : ui.navB));
+  nav.style.right = r + "px"; nav.style.bottom = b + "px";
+}
+$("#nav-bar").addEventListener("pointerdown", e => {
+  if (e.target.closest("button")) return;
+  e.preventDefault();
+  const bar = e.currentTarget;
+  bar.setPointerCapture(e.pointerId);
+  const sx = e.clientX, sy = e.clientY, r0 = parseInt(nav.style.right) || 23, b0 = parseInt(nav.style.bottom) || 23;
+  const move = ev => { ui.navR = r0 - (ev.clientX - sx); ui.navB = b0 - (ev.clientY - sy); placeNav(); };
+  const up = () => { bar.removeEventListener("pointermove", move); bar.removeEventListener("pointerup", up); keepUi(); };
+  bar.addEventListener("pointermove", move);
+  bar.addEventListener("pointerup", up);
+});
+// a press on the map brings that part of the tree into view, and a drag follows
+map.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  map.setPointerCapture(e.pointerId);
+  const go = ev => {
+    const r = map.getBoundingClientRect();
+    const x = (ev.clientX - r.left - 1) / mapScale, y = (ev.clientY - r.top - 1) / mapScale;
+    view.scrollLeft = x - view.clientWidth / 2;
+    view.scrollTop = y - (view.clientHeight - RULER) / 2;
+  };
+  go(e);
+  const up = () => { map.removeEventListener("pointermove", go); map.removeEventListener("pointerup", up); };
+  map.addEventListener("pointermove", go);
+  map.addEventListener("pointerup", up);
+});
+let resizeRaf = 0;
+window.addEventListener("resize", () => {
+  if (resizeRaf) return;
+  resizeRaf = requestAnimationFrame(() => {
+    resizeRaf = 0;
+    const was = document.body.classList.contains("narrow");
+    narrowCheck();
+    if (was !== document.body.classList.contains("narrow")) panels();
+    placeNav();
+    if (doc) { drawPaper(); drawNav(); scrollFlags(view); }
+  });
+});
+
+// ---- the bar's glyphs ----------------------------------------------------------
+for (const [id, k] of [["#b-toc", "toc"], ["#b-insp", "insp"], ["#b-nav", "nav"], ["#b-new", "new"], ["#b-open", "open"], ["#b-save", "save"]])
+  $(id + " .g").innerHTML = glyph(ART[k]);
+
+// ---- desktop window plumbing (the same bridge as the other apps) -----------------
+window.addEventListener("pointerdown", () => {
+  if (IN_DESK) parent.postMessage({ exe: "focus" }, location.origin);
+}, { capture: true, passive: true });
+const grow = $("#grow");
+if (!IN_DESK || MOBILE) grow.style.display = "none";
+if (MOBILE) document.body.classList.add("mobile");
+grow.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  grow.setPointerCapture(e.pointerId);
+  const sx = e.clientX, sy = e.clientY;
+  const move = ev => parent.postMessage({ exe: "grow", dx: ev.clientX - sx, dy: ev.clientY - sy }, location.origin);
+  const up = () => {
+    grow.removeEventListener("pointermove", move);
+    grow.removeEventListener("pointerup", up);
+    parent.postMessage({ exe: "grow-end" }, location.origin);
+  };
+  grow.addEventListener("pointermove", move);
+  grow.addEventListener("pointerup", up);
+  parent.postMessage({ exe: "grow-start" }, location.origin);
+});
+window.addEventListener("message", async e => {
+  if (e.origin !== location.origin || !e.data || typeof e.data.exe !== "string") return;
+  const m = e.data;
+  if (m.exe === "hide") keepDraft();
+  else if (m.exe === "open" && typeof m.path === "string") {
+    if (m.path === path) return;
+    if (!(await askSave("before you open another tree"))) return;
+    try { await openPath(m.path); } catch (err) { note = "Couldn’t open: " + err.message; drawStatus(); }
+  } else if (m.exe === "workspace-changed" && path && m.path === path && m.client !== CLIENT) {
+    // the file changed somewhere else: show it, unless this window has
+    // changes of its own to save
+    if (m.deleted) { note = "The file is gone: Save writes it again"; savedJSON = ""; drawStatus(); keepDraft(); }
+    else if (!isDirty()) {
+      try { const d = await readTree(path); const v = { sel, sx: view.scrollLeft, sy: view.scrollTop, folded: [...folded] }; setDoc(d, path, v); }
+      catch (err) { /* keep what is on screen */ }
+    } else { note = "Changed elsewhere: Save replaces it"; drawStatus(); }
+  }
+});
+
+// ---- go --------------------------------------------------------------------------
+(async () => {
+  narrowCheck();
+  if (ui.toc === undefined) ui.toc = !MOBILE && window.innerWidth >= 900;
+  if (ui.insp === undefined) ui.insp = !MOBILE;
+  if (ui.nav === undefined) ui.nav = false;
+  panels();
+  setTool("arrow");
+  const d = readDraft(), arg = Q.get("path");
+  if (d && d.sortBy) sortBy = d.sortBy;
+  const fromDraft = x => { try { setDoc(normalize(x.doc), x.path || null, { ...x, saved: x.saved }); return true; } catch (err) { return false; } };
+  const example = async () => {
+    try { const r = await fetch("example.json"); setDoc(normalize(await r.json()), null); }
+    catch (err) { setDoc(blankTree(), null); }
+  };
+  if (arg) {
+    if (d && d.path === arg && d.dirty && fromDraft(d)) return;
+    try { await openPath(arg); return; } catch (err) { note = "Couldn’t open " + arg + ": " + err.message; }
+  }
+  if (d) {
+    if ((d.dirty || !d.path) && d.doc && fromDraft(d)) return;
+    if (d.path) { try { await openPath(d.path, d); return; } catch (err) { /* gone: start afresh */ } }
+  }
+  const n = note;
+  await example();
+  if (n) { note = n; drawStatus(); }
+})();
+</script>
+</body>
+</html>
