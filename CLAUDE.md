@@ -719,7 +719,18 @@ days.
   name}], nodes: [{id, name, era, cost, icon, x, y}], links: [{from, to}]}`,
   a link saying that `to` needs `from`; `normalize()` takes any JSON with a
   `nodes` list, fills what is missing, drops links to nothing and keeps
-  fields it does not know. Positions snap to the 12px dot grid. The icons
+  fields it does not know. Positions snap to the 12px dot grid. The eras are
+  the list's folders: a click chooses one (`selEra`, shown in the Inspector
+  with its name, Move Up/Down and its techs), a double-click or Return
+  renames it in its row, a right-click opens its menu (the shared
+  `platinumMenu`, `at()`; it closes before `pick` runs, so the menu's target
+  is kept outside `closed()`), and + and − under the list add one after the
+  chosen era and delete it. A deleted era's techs go to the era above (the
+  one under, for the first); the last era stays. New gives `Era I`–`Era IV`.
+  Each era has a home column (`EMPTY_W`, 360px, in order) that the ruler
+  keeps until the era's techs reach past it, and a tech placed with the
+  Tech tool or a double-click joins the era of the column under it
+  (`eraAt`). The icons
   are 32-grid pixel art rasterised from shapes at load (`TT_ICONS`, mockup
   A's `icons.js` folded in, keys named for what they show), drawn at 16 in
   the lists. Every colour is in the sheet (lines are bordered boxes, the
@@ -740,7 +751,9 @@ days.
   the port's owner and write its Workspace):
   `SCRATCH_HOME=<home> node ~/tools/playwright/exe-techtrees-test.js`
   (place, type, move, link, a loop refused, erase, undo, save, reload, a bad
-  file, eras, icons, folding, Navigator), `exe-techtrees-files-test.js`
+  file, eras, icons, folding, Navigator), `exe-techtrees-eras-test.js`
+  (the template, columns, choosing, renaming, the right-click menu, + and −,
+  undo), `exe-techtrees-files-test.js`
   (New and its save prompt, double-click to place, Save As's Replace) and
   `BUNDLE=<bundle> node exe-techtrees-reload-test.js` (an unsaved edit
   survives the desk's reload of the window).

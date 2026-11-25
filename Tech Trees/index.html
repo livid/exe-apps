@@ -75,6 +75,12 @@ body.toc-off #toc { display: none; }
 .lr.er .c-cost { color: #777; }
 .lr.sel { background: var(--hl); color: #fff; }
 .lr.sel .c-cost { background: var(--hl); }
+/* an era's name being written, in its row */
+.lr .c-name input.rn { margin-left: 4px; flex: 1; min-width: 0; width: auto; height: 17px; padding: 0 3px; font: inherit; }
+/* add and delete an era: a row of their own under the list */
+#toc-foot { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--black); background: var(--g200); }
+#toc-foot .sp { flex: 1; }
+#toc-foot button.pm { width: 28px; padding: 0; }
 .lr.none { color: #777; padding-left: 32px; line-height: 18px; font-size: 11px; }
 /* the Finder's disclosure triangle (the desk's FL_OPEN / FL_SHUT); its
    colours said again in the sheet so they have a night */
@@ -120,6 +126,7 @@ button.tool:focus-visible::after { content: ""; position: absolute; inset: 2px; 
 #ruler { position: sticky; top: 0; z-index: 5; height: 18px; background: #fff; border-bottom: 1px solid var(--black); }
 #ruler .era { position: absolute; top: 0; height: 17px; }
 #ruler .era + .era { border-left: 1px solid var(--g700); }
+#ruler .era.sel .nm { color: #000; font-weight: bold; }
 #ruler .era .nm { display: block; padding: 0 6px; font-size: 11px; line-height: 17px; color: #555;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #ruler .tk { position: absolute; bottom: 0; height: 3px; border-left: 1px solid var(--g600); }
@@ -206,8 +213,11 @@ button.cbox:focus { outline: none; }
 #insp { flex: none; width: 216px; border-left: 1px solid var(--black); background: var(--g200);
   display: flex; flex-direction: column; padding: 10px 12px 12px; min-height: 0; }
 body.insp-off #insp { display: none; }
-#i-body[hidden], #i-none[hidden] { display: none !important; }
-#i-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#i-body[hidden], #i-none[hidden], #i-erabody[hidden] { display: none !important; }
+#i-body, #i-erabody { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#e-techs { flex: 1; min-height: 46px; margin-bottom: 12px; }
+.lrow.go .n { cursor: default; }
+#insp .f.mv button { flex: 1; min-width: 0; padding-left: 4px; padding-right: 4px; }
 #i-none { flex: 1; color: #777; font-size: 11px; line-height: 14px; padding-top: 2px; }
 .ih { display: flex; align-items: center; gap: 8px; height: 32px; flex: none; }
 .ih .well { flex: none; width: 20px; height: 20px; padding: 1px;
@@ -316,6 +326,12 @@ body.mobile #status { padding-right: 8px; }
       <div class="fl-corner"><div class="fl-hb"></div></div>
     </div>
     <div id="list" tabindex="0" role="tree" aria-label="Techs by era"></div>
+    <div id="toc-foot">
+      <button class="ghost pm" id="e-new" title="New era" aria-label="New era">+</button>
+      <button class="ghost pm" id="e-del" title="Delete the era" aria-label="Delete the era">−</button>
+      <span class="sp"></span>
+      <button class="ghost" id="e-edit">Edit Eras…</button>
+    </div>
   </div>
   <div id="tools" role="toolbar" aria-label="Tools"></div>
   <div id="stage">
@@ -326,7 +342,7 @@ body.mobile #status { padding-right: 8px; }
         <div id="links"></div>
         <div id="tiles"></div>
         <div id="over"></div>
-        <div id="empty" hidden>The tree is empty. Choose the Tech tool and click the paper to place a tech.</div>
+        <div id="empty" hidden>The tree is empty. Double-click the paper in an era’s column to place a tech there.</div>
       </div>
     </div>
     <div class="pal" id="nav" hidden>
@@ -335,7 +351,19 @@ body.mobile #status { padding-right: 8px; }
     </div>
   </div>
   <div id="insp">
-    <div id="i-none">No tech is selected. Click a tech on the paper or in the list to see it here.</div>
+    <div id="i-none">Nothing is selected. Click a tech on the paper or in the list, or an era’s folder, to see it here.</div>
+    <div id="i-erabody" hidden>
+      <div class="ih">
+        <span class="well"><span class="hico" id="e-ico"></span></span>
+        <span class="t"><b id="e-title"></b><span id="e-sub"></span></span>
+      </div>
+      <div class="sep"></div>
+      <div class="f"><label for="e-name">Name:</label><input type="text" id="e-name" data-autosave autocomplete="off" spellcheck="false"></div>
+      <div class="f mv"><button class="ghost" id="e-up">Move Up</button><button class="ghost" id="e-down">Move Down</button></div>
+      <div class="sep"></div>
+      <div class="lh"><span>Techs</span><span class="c" id="e-count"></span></div>
+      <div class="listbox" id="e-techs"></div>
+    </div>
     <div id="i-body" hidden>
       <div class="ih">
         <span class="well" id="i-ico"></span>
@@ -367,6 +395,7 @@ body.mobile #status { padding-right: 8px; }
 
 <div class="dropdown" id="era-menu" role="listbox" aria-label="Era" hidden></div>
 <div class="dropdown icons" id="icon-menu" role="listbox" aria-label="Icon" hidden></div>
+<div class="dropdown" id="list-menu" role="menu" aria-label="Era" hidden></div>
 
 <!-- Open… / Save: trees as JSON files in the Workspace's Tech Trees folder -->
 <div id="fdlg-wrap" class="veil">
@@ -784,7 +813,9 @@ const WS_DIR = "Tech Trees";       // where Open… looks and Save puts a new tr
 const GRID = 12, TW = 120, TH = 72; // the paper's grid, a tile
 const RULER = 18;
 const KEY = "exe.techtrees.";       // this app's keys in the page's storage
-const DEFAULT_ERAS = ["Ancient", "Classical", "Medieval", "Renaissance", "Industrial", "Modern"];
+// a new tree's eras: numbered, so they fit any game's story
+const DEFAULT_ERAS = 4;
+const ROMAN = n => { let r = ""; for (const [v, k] of [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]) while (n >= v) { r += k; n -= v; } return r; };
 
 // the Finder's disclosure triangles and its folder, the desk's own art
 const FL_SHUT = `<svg width="10" height="11" viewBox="0 0 10 11" shape-rendering="crispEdges"><path fill="#000" d="M2 0h1v1h-1zM2 1h2v1h-2zM2 2h1v7h-1zM4 2h1v1h-1zM5 3h1v1h-1zM6 4h1v1h-1zM7 5h1v1h-1zM6 6h1v1h-1zM5 7h1v1h-1zM4 8h1v1h-1zM2 9h2v1h-2zM2 10h1v1h-1z"/><path class="tf" fill="#ccccff" d="M3 2h1v6h-1z"/><path class="tf" fill="#9999ff" d="M4 3h1v1h-1zM4 4h2v2h-2zM4 6h1v1h-1zM3 8h1v1h-1z"/><path class="tf" fill="#6666cc" d="M6 5h1v1h-1zM5 6h1v1h-1zM4 7h1v1h-1z"/><path class="ts" fill="#888" d="M7 6h1v1h-1zM6 7h1v1h-1zM5 8h1v1h-1zM4 9h1v1h-1zM3 10h1v1h-1z"/><path class="tu" fill="#bbb" d="M8 6h1v1h-1zM7 7h1v1h-1zM6 8h1v1h-1zM5 9h1v1h-1zM4 10h1v1h-1z"/></svg>`;
@@ -847,11 +878,13 @@ function iconSvg(key, size) {
 
 // ---- the tree ------------------------------------------------------------
 // { format, title, eras: [{id, name}], nodes: [{id, name, era, cost, icon,
-// x, y}], links: [{from, to}] }: a link says that `to` needs `from`.
+// x, y}], links: [{from, to}] }: a link says that `to` needs `from`. The
+// eras are the list's folders, in order.
 let doc = null;
 let path = null;        // the Workspace file it was opened from or saved to
 let savedJSON = "";     // the file as last opened or saved
 let sel = null;         // the selected tech's id
+let selEra = null;      // or the selected era's, in the list
 let tool = "arrow";
 const undoStack = [], redoStack = [];
 let lastEdit = { key: null, at: 0 };
@@ -870,7 +903,9 @@ const fileStem = p => p.split("/").pop().replace(/\.json$/i, "");
 const docName = () => (path ? fileStem(path) : (doc.title || "Untitled"));
 
 function blankTree() {
-  return { format: "tech-tree/1", title: "", eras: DEFAULT_ERAS.map((n, i) => ({ id: "era" + (i + 1), name: n })), nodes: [], links: [] };
+  const eras = [];
+  for (let i = 1; i <= DEFAULT_ERAS; i++) eras.push({ id: "era" + i, name: "Era " + ROMAN(i) });
+  return { format: "tech-tree/1", title: "", eras, nodes: [], links: [] };
 }
 // any JSON that has a list of nodes becomes a tree this app can draw: what
 // it lacks is filled in, links to nothing are dropped, and what it carries
@@ -898,7 +933,7 @@ function normalize(d) {
     nodes.push({ id, name: String(n.name == null ? "Tech " + (i + 1) : n.name), era, cost,
       icon: typeof n.icon === "string" ? n.icon : "bulb", x, y, ...rest });
   });
-  if (!eras.length) eras.push({ id: "era1", name: "Ancient" });
+  if (!eras.length) eras.push({ id: "era1", name: "Era I" });
   nodes.forEach(n => { if (!n.era) n.era = eras[0].id; });
   // a tech with no place stands in its era's column, under the others
   const rows = {};
@@ -941,6 +976,7 @@ function undo() {
   doc = JSON.parse(undoStack.pop());
   lastEdit = { key: null, at: 0 };
   if (sel && !byId(sel)) sel = null;
+  if (selEra && !eraOf(selEra)) selEra = null;
   render(true);
 }
 function redo() {
@@ -949,6 +985,7 @@ function redo() {
   doc = JSON.parse(redoStack.pop());
   lastEdit = { key: null, at: 0 };
   if (sel && !byId(sel)) sel = null;
+  if (selEra && !eraOf(selEra)) selEra = null;
   render(true);
 }
 // does `from` lie behind `to` already? Then a link from `to` to `from`
@@ -980,9 +1017,9 @@ function freeSpot(x, y) {
 }
 function addTech(x, y, era) {
   const s = sel && byId(sel);
-  const n = { id: uid("t"), name: freeName("New Tech"), era: era || (s ? s.era : doc.eras[0].id),
+  const n = { id: uid("t"), name: freeName("New Tech"), era: era || selEra || (s ? s.era : doc.eras[0].id),
     cost: s ? s.cost : 10, icon: "bulb", x: Math.max(0, snap(x)), y: Math.max(0, snap(y)) };
-  change(() => { doc.nodes.push(n); sel = n.id; });
+  change(() => { doc.nodes.push(n); sel = n.id; selEra = null; });
   return n;
 }
 function deleteTech(id) {
@@ -995,8 +1032,62 @@ function deleteTech(id) {
 }
 function select(id, reveal) {
   sel = id;
+  if (id) selEra = null;
   render();
   if (id && reveal) revealTech(byId(id));
+}
+// ---- the eras: the list's folders -------------------------------------------
+// an era is chosen in the list (a click on its folder) and shows in the
+// Inspector; its menu (a right-click) and the buttons under the list add,
+// rename, move and delete
+function selectEra(id, reveal) {
+  selEra = id;
+  if (id) sel = null;
+  render();
+  if (id && reveal) { const b = eraBands.find(x => x.id === id); if (b) view.scrollLeft = Math.max(0, b.x0); }
+}
+function freeEraName() {
+  const have = new Set(doc.eras.map(a => a.name));
+  for (let i = doc.eras.length + 1; ; i++) if (!have.has("Era " + ROMAN(i))) return "Era " + ROMAN(i);
+}
+// a new era goes after the one chosen, or at the end
+function addEra(after) {
+  const a = { id: uid("a"), name: freeEraName() };
+  const i = after ? doc.eras.findIndex(x => x.id === after) : -1;
+  change(() => { doc.eras.splice(i < 0 ? doc.eras.length : i + 1, 0, a); folded.delete(a.id); selEra = a.id; sel = null; });
+  return a;
+}
+// an era's techs go to the era above it, or to the one under it when it is
+// the first; the last era stays
+function deleteEra(id) {
+  const i = doc.eras.findIndex(a => a.id === id);
+  if (i < 0 || doc.eras.length < 2) return;
+  const gone = doc.eras[i], to = doc.eras[i > 0 ? i - 1 : 1];
+  const moved = doc.nodes.filter(n => n.era === id).length;
+  change(() => {
+    for (const n of doc.nodes) if (n.era === id) n.era = to.id;
+    doc.eras.splice(i, 1);
+    selEra = to.id;
+  });
+  say(moved ? `${gone.name} is deleted; its ${moved === 1 ? "tech is" : moved + " techs are"} in ${to.name} now.` : `${gone.name} is deleted.`);
+}
+function moveEra(id, d) {
+  const i = doc.eras.findIndex(a => a.id === id), j = i + d;
+  if (i < 0 || j < 0 || j >= doc.eras.length) return;
+  change(() => { [doc.eras[i], doc.eras[j]] = [doc.eras[j], doc.eras[i]]; });
+}
+function renameEra(id, name) {
+  const a = eraOf(id), v = String(name || "").trim();
+  if (!a || !v || v === a.name) return;
+  change(() => { a.name = v; });
+}
+// a word on the status line for a few seconds, after a change that did more
+// than it shows
+let sayTimer = 0;
+function say(msg) {
+  clearTimeout(sayTimer);
+  hint = msg; drawStatus();
+  sayTimer = setTimeout(() => { if (hint === msg) { hint = ""; drawStatus(); } }, 5000);
 }
 
 // ---- routing: orthogonal runs between the tiles ---------------------------
@@ -1114,36 +1205,55 @@ function el(tag, cls, css) {
   if (css) for (const k in css) e.style[k] = typeof css[k] === "number" ? css[k] + "px" : css[k];
   return e;
 }
-// an era runs over the part of the paper its techs stand on; between two
-// eras the line is halfway across the gap
-function bands() {
-  const list = [];
-  for (const e of doc.eras) {
-    const ns = doc.nodes.filter(n => n.era === e.id);
-    if (!ns.length) continue;
-    list.push({ id: e.id, name: e.name, a: Math.min(...ns.map(n => n.x)), b: Math.max(...ns.map(n => n.x + TW)) });
-  }
-  list.sort((p, q) => p.a - q.a);
-  list.forEach((e, i) => {
-    e.x0 = i === 0 ? 0 : list[i - 1].x1;
-    const next = list[i + 1];
-    e.x1 = !next ? paperW : Math.max(e.x0 + GRID, next.a > e.b ? snap((e.b + next.a) / 2) : next.a - 12);
+// Each era has a home column, two tiles wide, in the eras' order, so a new
+// tree shows its eras and a tech placed in a column joins that era. An era
+// with techs runs over the part of the paper they stand on: between two
+// such eras the line stays home while the techs on both sides keep to
+// their columns, else it is halfway across the gap; an era's line moves off
+// its home only when its techs reach past it.
+const EMPTY_W = 360;
+function bands(w) {
+  const E = doc.eras.map((e, i) => {
+    const ns = doc.nodes.filter(n => n.era === e.id), home = i * EMPTY_W;
+    return ns.length ? { id: e.id, name: e.name, home, a: Math.min(...ns.map(n => n.x)), b: Math.max(...ns.map(n => n.x + TW)) }
+      : { id: e.id, name: e.name, home, empty: true };
   });
-  return list;
+  if (!E.length) return E;
+  E[0].x0 = 0;
+  for (let i = 1; i < E.length; i++) {
+    const p = E[i - 1], e = E[i];
+    let x;
+    if (!p.empty && !e.empty) x = p.b <= e.home && e.home <= e.a ? e.home : p.b < e.a ? snap((p.b + e.a) / 2) : e.a - 12;
+    else if (!p.empty) x = Math.max(e.home, snap(p.b + 24));
+    else if (!e.empty) x = Math.min(e.home, snap(e.a - 24));
+    else x = Math.max(e.home, p.x0 + EMPTY_W);
+    e.x0 = Math.max(x, p.x0 + GRID);
+    p.x1 = e.x0;
+  }
+  const l = E[E.length - 1];
+  l.x1 = Math.max(w, l.empty ? l.x0 + EMPTY_W : snap(l.b + 24), l.x0 + GRID);
+  return E;
+}
+// the era whose column is under x on the paper
+function eraAt(x) {
+  const b = eraBands.find(b => x >= b.x0 && x < b.x1);
+  return b ? b.id : null;
 }
 function drawPaper() {
   const maxX = doc.nodes.reduce((m, n) => Math.max(m, n.x + TW), 0);
   const maxY = doc.nodes.reduce((m, n) => Math.max(m, n.y + TH), 0);
   paperW = Math.max(view.clientWidth, snap(maxX + 240));
   paperH = Math.max(view.clientHeight - RULER - 1, snap(maxY + 192));
+  eraBands = bands(paperW);
+  if (eraBands.length) paperW = Math.max(paperW, eraBands[eraBands.length - 1].x1);
   paper.style.width = paperW + "px"; paper.style.height = paperH + "px";
   ruler.style.width = paperW + "px";
 
   // the ruler names the eras; a dotted line parts them on the paper
-  eraBands = bands();
   const rk = [], ek = [];
   eraBands.forEach((e, i) => {
-    const b = el("div", "era", { left: e.x0, width: e.x1 - e.x0 });
+    const b = el("div", "era" + (e.id === selEra ? " sel" : ""), { left: e.x0, width: e.x1 - e.x0 });
+    b.dataset.era = e.id;
     const nm = el("span", "nm"); nm.textContent = e.name; b.append(nm);
     rk.push(b);
     if (i) ek.push(el("div", "eline", { left: e.x0 }));
@@ -1227,12 +1337,18 @@ function drawList() {
   for (const e of doc.eras) {
     const ns = doc.nodes.filter(n => n.era === e.id).sort(cmp);
     const shut = folded.has(e.id);
-    const r = el("div", "lr er");
+    const r = el("div", "lr er" + (e.id === selEra ? " sel" : ""));
     r.dataset.era = e.id;
     r.setAttribute("role", "treeitem");
     r.setAttribute("aria-expanded", shut ? "false" : "true");
     r.innerHTML = `<span class="tri">${shut ? FL_SHUT : FL_OPEN}</span><span class="c-name"><span class="ic">${FOLDER16}</span><span class="t"></span></span><span class="c-cost"></span>`;
     r.querySelector(".t").textContent = e.name;
+    if (renaming === e.id) {
+      const f = el("input", "rn");
+      f.type = "text"; f.value = e.name; f.spellcheck = false; f.autocomplete = "off";
+      f.setAttribute("data-autosave", "");
+      r.querySelector(".t").replaceWith(f);
+    }
     rows.push(r);
     if (shut) continue;
     for (const n of ns) {
@@ -1246,14 +1362,49 @@ function drawList() {
     if (!ns.length) { const z = el("div", "lr none"); z.textContent = "No techs"; rows.push(z); }
   }
   list.replaceChildren(...rows);
+  const f = list.querySelector("input.rn");
+  if (f) {
+    f.addEventListener("keydown", ev => {
+      ev.stopPropagation();
+      if (ev.key === "Enter") { ev.preventDefault(); endRename(true); }
+      else if (ev.key === "Escape") { ev.preventDefault(); endRename(false); }
+    });
+    f.addEventListener("blur", () => endRename(true));
+  }
+}
+// an era's name is written in its row, as the Finder renames: Return keeps
+// it, Escape leaves it as it was
+let renaming = null;
+function startRename(id) {
+  if (!eraOf(id)) return;
+  if (document.body.classList.contains("toc-off")) togglePanel("toc", true);
+  folded.delete(id);
+  renaming = id;
+  drawList();
+  const f = $("#list input.rn");
+  if (f) { f.focus(); f.select(); f.scrollIntoView({ block: "nearest" }); }
+}
+function endRename(keep) {
+  const id = renaming;
+  if (!id) return;
+  const f = $("#list input.rn");
+  const v = f ? f.value : "";
+  renaming = null;
+  if (keep) renameEra(id, v);
+  render();
+  $("#list").focus({ preventScroll: true });
 }
 
 // ---- the Inspector (B) -----------------------------------------------------
 function drawInsp() {
   const n = sel && byId(sel);
-  $("#i-none").hidden = !!n;
+  const chosen = !n && selEra && eraOf(selEra);
+  $("#i-none").hidden = !!(n || chosen);
   $("#i-body").hidden = !n;
-  $("#i-del").disabled = !n;
+  $("#i-erabody").hidden = !chosen;
+  $("#i-del").disabled = !(n || (chosen && doc.eras.length > 1));
+  $("#i-del").title = chosen ? "Delete the era" : "Delete the tech";
+  if (chosen) drawEraInsp(chosen);
   if (!n) return;
   const era = eraOf(n.era);
   $("#i-ico").innerHTML = `<span class="hico">${iconSvg(n.icon, 16)}</span>`;
@@ -1283,6 +1434,28 @@ function drawInsp() {
   const count = k => k + (k === 1 ? " tech" : " techs");
   $("#needs-c").textContent = count(needs.length);
   $("#leads-c").textContent = count(leads.length);
+}
+
+// an era in the Inspector: its name, its place in the order, its techs
+function drawEraInsp(era) {
+  const i = doc.eras.indexOf(era), ns = doc.nodes.filter(n => n.era === era.id).sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name));
+  $("#e-ico").innerHTML = FOLDER16;
+  $("#e-title").textContent = era.name || " ";
+  $("#e-sub").textContent = `Era ${i + 1} of ${doc.eras.length}`;
+  const f = $("#e-name");
+  if (document.activeElement !== f || f.dataset.id !== era.id) f.value = era.name;
+  f.dataset.id = era.id;
+  $("#e-up").disabled = i === 0;
+  $("#e-down").disabled = i === doc.eras.length - 1;
+  $("#e-count").textContent = ns.length + (ns.length === 1 ? " tech" : " techs");
+  $("#e-techs").replaceChildren(...ns.map(m => {
+    const d = el("div", "lrow go");
+    d.dataset.id = m.id;
+    d.innerHTML = `<span class="ic">${iconSvg(m.icon, 16)}</span><span class="n"></span><span class="e"></span>`;
+    d.querySelector(".n").textContent = m.name;
+    d.querySelector(".e").textContent = String(m.cost);
+    return d;
+  }), ...(ns.length ? [] : [(() => { const h = el("div", "hint"); h.textContent = "Double-click the paper in this era’s column to place a tech in it."; return h; })()]));
 }
 
 // ---- the Navigator (D) -----------------------------------------------------
@@ -1324,7 +1497,7 @@ function drawNavView() {
 // ---- the whole page --------------------------------------------------------
 function drawStatus() {
   if (!doc) return;
-  $("#st-left").textContent = `${doc.nodes.length} ${doc.nodes.length === 1 ? "tech" : "techs"}, ${doc.links.length} ${doc.links.length === 1 ? "link" : "links"}`;
+  $("#st-left").textContent = `${doc.eras.length} ${doc.eras.length === 1 ? "era" : "eras"}, ${doc.nodes.length} ${doc.nodes.length === 1 ? "tech" : "techs"}, ${doc.links.length} ${doc.links.length === 1 ? "link" : "links"}`;
   $("#st-hint").textContent = hint || TOOL_HINT[tool];
   const r = $("#st-right");
   r.classList.toggle("err", /^Couldn/.test(note));
@@ -1417,7 +1590,11 @@ view.addEventListener("pointerdown", e => {
   const vr = view.getBoundingClientRect();
   // the scroll bars and the ruler are not the paper
   if (e.clientX - vr.left >= view.clientWidth || e.clientY - vr.top >= view.clientHeight) return;
-  if (e.clientY - vr.top < RULER) return;
+  if (e.clientY - vr.top < RULER) {
+    const id = eraAt(toPaper(e).x);
+    if (id) selectEra(id);
+    return;
+  }
   view.focus({ preventScroll: true });
   const p = toPaper(e), hit = tileAt(p);
   const start = { x: e.clientX, y: e.clientY, sl: view.scrollLeft, st: view.scrollTop, id: e.pointerId };
@@ -1434,7 +1611,7 @@ view.addEventListener("pointerdown", e => {
   } else if (tool === "tech" && !hit) {
     // the press must not take the keyboard back from the Name field
     e.preventDefault();
-    addTech(p.x - TW / 2, p.y - TH / 2);
+    addTech(p.x - TW / 2, p.y - TH / 2, eraAt(p.x));
     setTool("arrow");
     focusName();
     return;
@@ -1445,7 +1622,7 @@ view.addEventListener("pointerdown", e => {
     if (sel !== hit.id) { sel = hit.id; render(); }
     drag = { kind: "move", tid: hit.id, dx: p.x - hit.x, dy: p.y - hit.y, ox: hit.x, oy: hit.y, moved: false, ...start };
   } else {
-    if (tool === "arrow" && sel && !hit) { sel = null; render(); }
+    if (tool === "arrow" && (sel || selEra) && !hit) { sel = null; selEra = null; render(); }
     drag = { kind: "pan", ...start };
   }
   view.setPointerCapture(e.pointerId);
@@ -1522,7 +1699,7 @@ view.addEventListener("dblclick", e => {
   if (e.clientY - vr.top < RULER) return;
   const p = toPaper(e), hit = tileAt(p);
   if (hit) { select(hit.id); focusName(); }
-  else { addTech(p.x - TW / 2, p.y - TH / 2); focusName(); }
+  else { addTech(p.x - TW / 2, p.y - TH / 2, eraAt(p.x)); focusName(); }
 });
 function focusName() {
   if (document.body.classList.contains("insp-off")) togglePanel("insp", true);
@@ -1550,8 +1727,9 @@ document.addEventListener("keydown", e => {
   if (mod && !e.altKey && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
   if (mod || e.altKey) return;
   if (drag && e.key === "Escape") { endDrag(null, true); return; }
-  if (e.key === "Escape" && sel) { select(null); return; }
+  if (e.key === "Escape" && (sel || selEra)) { sel = null; selEra = null; render(); return; }
   if ((e.key === "Delete" || e.key === "Backspace") && sel) { e.preventDefault(); deleteTech(sel); return; }
+  if ((e.key === "Delete" || e.key === "Backspace") && selEra) { e.preventDefault(); deleteEra(selEra); return; }
   const n = sel && byId(sel);
   const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   if (arrows[e.key]) {
@@ -1567,44 +1745,140 @@ document.addEventListener("keydown", e => {
   const t = TOOLS.find(x => x[2] === e.key.toUpperCase());
   if (t && e.key.length === 1) setTool(t[0]);
 });
+// the arrows walk the list's rows, eras and techs alike; left and right
+// fold and unfold an era
 function stepList(d) {
-  const ids = [...$("#list").querySelectorAll(".lr.tr")].map(r => r.dataset.id);
-  if (!ids.length || !d) return;
-  const i = ids.indexOf(sel);
-  const j = i < 0 ? (d > 0 ? 0 : ids.length - 1) : Math.max(0, Math.min(ids.length - 1, i + d));
-  select(ids[j], true);
-  const row = $("#list").querySelector(`.lr.tr[data-id="${CSS.escape(ids[j])}"]`);
-  if (row) row.scrollIntoView({ block: "nearest" });
+  const rows = [...$("#list").querySelectorAll(".lr.er, .lr.tr")];
+  if (!rows.length || !d) return;
+  const i = rows.findIndex(r => (r.dataset.id && r.dataset.id === sel) || (r.dataset.era && r.dataset.era === selEra));
+  const j = i < 0 ? (d > 0 ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, i + d));
+  const r = rows[j];
+  if (r.dataset.era) selectEra(r.dataset.era, true); else select(r.dataset.id, true);
+  const now = $("#list").querySelector(r.dataset.era ? `.lr.er[data-era="${CSS.escape(r.dataset.era)}"]` : `.lr.tr[data-id="${CSS.escape(r.dataset.id)}"]`);
+  if (now) now.scrollIntoView({ block: "nearest" });
+}
+function foldEra(id, shut) {
+  if (shut === undefined) shut = !folded.has(id);
+  shut ? folded.add(id) : folded.delete(id);
+  drawList(); keepDraftSoon();
 }
 
 // ---- the list's presses ------------------------------------------------------
 $("#list").addEventListener("pointerdown", e => {
+  if (e.target.closest("input.rn")) return;
+  if (e.button === 2) return; // the menu's, below
   const row = e.target.closest(".lr");
   if (!row) return;
   if (row.classList.contains("er")) {
     const id = row.dataset.era;
-    if (e.target.closest(".tri")) {
-      folded.has(id) ? folded.delete(id) : folded.add(id);
-      drawList(); keepDraftSoon();
-      return;
-    }
-    const b = eraBands.find(x => x.id === id);
-    if (b) view.scrollLeft = Math.max(0, b.x0);
+    if (e.target.closest(".tri")) { foldEra(id); return; }
+    // a second press on the chosen era draws nothing anew, so a double
+    // click still lands on its name
+    if (selEra !== id) selectEra(id, true);
     return;
   }
-  // a second press on the selected row draws nothing anew, so its
-  // double click still lands on the row
+  // the same for a tech's row
   if (row.dataset.id) { if (sel !== row.dataset.id) select(row.dataset.id, true); else revealTech(byId(sel)); }
 });
 $("#list").addEventListener("dblclick", e => {
+  if (e.target.closest("input.rn")) return;
   const row = e.target.closest(".lr");
   if (!row) return;
   if (row.classList.contains("er")) {
-    const id = row.dataset.era;
-    folded.has(id) ? folded.delete(id) : folded.add(id);
-    drawList();
+    if (e.target.closest(".tri")) return;
+    startRename(row.dataset.era);
   } else if (row.dataset.id) focusName();
 });
+$("#list").addEventListener("keydown", e => {
+  if (e.target !== $("#list")) return;
+  if (e.key === "Enter" && selEra) { e.preventDefault(); e.stopPropagation(); startRename(selEra); }
+  else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && selEra) { e.preventDefault(); e.stopPropagation(); foldEra(selEra, e.key === "ArrowLeft"); }
+});
+
+// a right-click in the list: an era's menu, a tech's, or the list's own
+const listMenu = $("#list-menu");
+let menuFor = null;
+const lm = platinumMenu(listMenu, {
+  pick(row) {
+    const k = menuFor, a = row.dataset.act;
+    if (!k) return;
+    if (k.era) {
+      const id = k.era;
+      if (a === "rename") startRename(id);
+      else if (a === "new") { const e = addEra(id); startRename(e.id); }
+      else if (a === "tech") addTechInEra(id);
+      else if (a === "up") moveEra(id, -1);
+      else if (a === "down") moveEra(id, 1);
+      else if (a === "fold") foldEra(id);
+      else if (a === "delete") deleteEra(id);
+    } else if (k.tech) {
+      if (a === "rename") { select(k.tech, true); focusName(); }
+      else if (a === "delete") deleteTech(k.tech);
+    } else if (a === "new") { const e = addEra(null); startRename(e.id); }
+  },
+  // the menu goes away before its pick runs: what it was for stays until
+  // the next right-click says another
+});
+function menuRows(items) {
+  listMenu.replaceChildren(...items.map(it => {
+    if (it === "-") return platinumMenu.row("-");
+    const r = el("div", "dd-item" + (it.dis ? " dis" : ""));
+    r.setAttribute("role", "menuitem");
+    r.dataset.act = it.act;
+    r.textContent = it.label;
+    return r;
+  }));
+}
+$("#list").addEventListener("contextmenu", e => {
+  e.preventDefault();
+  if (renaming) endRename(true);
+  const row = e.target.closest(".lr");
+  if (row && row.dataset.era) {
+    const id = row.dataset.era, i = doc.eras.findIndex(x => x.id === id);
+    if (selEra !== id) selectEra(id);
+    menuFor = { era: id };
+    menuRows([
+      { act: "rename", label: "Rename" },
+      { act: "new", label: "New Era" },
+      { act: "tech", label: "Add Tech" },
+      "-",
+      { act: "up", label: "Move Up", dis: i === 0 },
+      { act: "down", label: "Move Down", dis: i === doc.eras.length - 1 },
+      "-",
+      { act: "fold", label: folded.has(id) ? "Expand" : "Collapse" },
+      "-",
+      { act: "delete", label: "Delete Era", dis: doc.eras.length < 2 },
+    ]);
+  } else if (row && row.dataset.id) {
+    if (sel !== row.dataset.id) select(row.dataset.id);
+    menuFor = { tech: row.dataset.id };
+    menuRows([{ act: "rename", label: "Rename" }, "-", { act: "delete", label: "Delete Tech" }]);
+  } else {
+    menuFor = { list: true };
+    menuRows([{ act: "new", label: "New Era" }]);
+  }
+  lm.at(e.clientX, e.clientY);
+});
+// a tech made in an era from its menu or the Inspector: under that era's
+// techs, or at the head of its column
+function addTechInEra(id) {
+  const ns = doc.nodes.filter(n => n.era === id);
+  const b = eraBands.find(x => x.id === id);
+  let x, y;
+  if (ns.length) [x, y] = freeSpot(Math.min(...ns.map(n => n.x)), Math.min(...ns.map(n => n.y)));
+  else if (b) [x, y] = freeSpot(snap(b.x0 + 36), 36);
+  else [x, y] = freeSpot(snap(doc.nodes.reduce((m, n) => Math.max(m, n.x + TW), 0) + 60), 36);
+  const n = addTech(x, y, id);
+  revealTech(n);
+  focusName();
+}
+$("#e-new").addEventListener("click", () => {
+  const after = selEra || (sel && byId(sel) ? byId(sel).era : null);
+  const e = addEra(after);
+  startRename(e.id);
+});
+$("#e-del").addEventListener("click", () => { if (selEra) deleteEra(selEra); });
+$("#e-edit").addEventListener("click", () => openEras());
 $("#toc-head").addEventListener("click", e => {
   const h = e.target.closest(".fl-h[data-sort]");
   if (!h) return;
@@ -1640,6 +1914,7 @@ for (const id of ["#needs", "#leads"]) {
   });
 }
 $("#i-add").addEventListener("click", () => {
+  if (selEra && !sel) { addTechInEra(selEra); return; }
   const s = sel && byId(sel);
   let x, y;
   if (s) [x, y] = freeSpot(s.x + 180, s.y);
@@ -1648,7 +1923,20 @@ $("#i-add").addEventListener("click", () => {
   revealTech(n);
   focusName();
 });
-$("#i-del").addEventListener("click", () => { if (sel) deleteTech(sel); });
+$("#i-del").addEventListener("click", () => { if (sel) deleteTech(sel); else if (selEra) deleteEra(selEra); });
+// the era view's fields
+$("#e-name").addEventListener("input", e => {
+  const era = eraOf(e.target.dataset.id);
+  if (!era) return;
+  change(() => { era.name = e.target.value; }, "eraname:" + era.id);
+});
+$("#e-name").addEventListener("blur", e => {
+  const era = eraOf(e.target.dataset.id);
+  if (era && !era.name.trim()) change(() => { era.name = "Era " + ROMAN(doc.eras.indexOf(era) + 1); });
+});
+$("#e-up").addEventListener("click", () => { if (selEra) moveEra(selEra, -1); });
+$("#e-down").addEventListener("click", () => { if (selEra) moveEra(selEra, 1); });
+$("#e-techs").addEventListener("click", e => { const r = e.target.closest(".lrow"); if (r) select(r.dataset.id, true); });
 
 // the era pop-up: the tree's eras, then Edit Eras…
 const eraMenu = $("#era-menu");
@@ -1734,7 +2022,7 @@ function drawEras() {
   $("#elist").replaceChildren(...rows);
 }
 $("#e-add").addEventListener("click", () => {
-  eraWork.push({ id: uid("e"), name: "Era " + (eraWork.length + 1) });
+  eraWork.push({ id: uid("a"), name: "Era " + ROMAN(eraWork.length + 1) });
   drawEras();
   const fs = $("#elist").querySelectorAll("input");
   const f = fs[fs.length - 1];
@@ -1742,7 +2030,7 @@ $("#e-add").addEventListener("click", () => {
 });
 function closeEras() { $("#edlg-wrap").classList.remove("on"); eraWork = null; }
 function okEras() {
-  const work = eraWork.map((e, i) => ({ id: e.id, name: e.name.trim() || "Era " + (i + 1) }));
+  const work = eraWork.map((e, i) => ({ id: e.id, name: e.name.trim() || "Era " + ROMAN(i + 1) }));
   const keep = new Set(work.map(e => e.id));
   const old = doc.eras.map(e => e.id);
   closeEras();
@@ -1797,6 +2085,8 @@ function setDoc(d, p, view0) {
   undoStack.length = 0; redoStack.length = 0;
   lastEdit = { key: null, at: 0 };
   sel = view0 && view0.sel && byId(view0.sel) ? view0.sel : null;
+  selEra = !sel && view0 && view0.selEra && eraOf(view0.selEra) ? view0.selEra : null;
+  renaming = null;
   folded.clear();
   for (const id of (view0 && view0.folded) || []) folded.add(id);
   note = "";
@@ -1994,7 +2284,7 @@ function keepDraft() {
   try {
     localStorage.setItem(KEY + "draft", JSON.stringify({
       v: 1, path, dirty, doc: dirty || !path ? doc : null, saved: dirty ? savedJSON : null,
-      sel, sx: view.scrollLeft, sy: view.scrollTop, folded: [...folded], sortBy, at: Date.now(),
+      sel, selEra, sx: view.scrollLeft, sy: view.scrollTop, folded: [...folded], sortBy, at: Date.now(),
     }));
   } catch (err) { /* storage full or off: the tree stays on screen */ }
 }
@@ -2124,7 +2414,7 @@ window.addEventListener("message", async e => {
     // changes of its own to save
     if (m.deleted) { note = "The file is gone: Save writes it again"; savedJSON = ""; drawStatus(); keepDraft(); }
     else if (!isDirty()) {
-      try { const d = await readTree(path); const v = { sel, sx: view.scrollLeft, sy: view.scrollTop, folded: [...folded] }; setDoc(d, path, v); }
+      try { const d = await readTree(path); const v = { sel, selEra, sx: view.scrollLeft, sy: view.scrollTop, folded: [...folded] }; setDoc(d, path, v); }
       catch (err) { /* keep what is on screen */ }
     } else { note = "Changed elsewhere: Save replaces it"; drawStatus(); }
   }
