@@ -96,7 +96,8 @@ each file lives in exe's `internal/peer/merge.go`.
   and the links find their way round the tiles. A tool column (Arrow, Tech,
   Link, Hand, Eraser), a list of the techs by era that folds, an Inspector
   for a tech's name, era, cost, picture and links, and a Navigator that
-  floats over the paper. The eras are the list's folders: right-click one
+  floats over the paper. 91 pictures: one for each of Civilization III's 82
+  techs, which the Icon pop-up names beside each picture, era by era. The eras are the list's folders: right-click one
   to rename it, add an era after it, move it or delete it (its techs go to
   the era above), or use + and − under the list. A new tree starts with Era I
   to Era IV, each a column on the paper; a tech placed in a column joins

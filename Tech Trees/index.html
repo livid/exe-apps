@@ -256,6 +256,9 @@ body.insp-off #insp { display: none; }
 .lrow .n { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lrow .e { flex: none; font-size: 10px; color: #777; }
 .lrow button { flex: none; }
+/* the Icon pop-up: each picture's tech after its name, dimmer */
+#icon-menu .tk { margin-left: 8px; color: #777; }
+#icon-menu .dd-item.on .tk { color: inherit; }
 .hint { padding: 5px 6px; font-size: 11px; line-height: 14px; color: #777; }
 #needs { flex: 4; min-height: 46px; margin-bottom: 8px; }
 #leads { flex: 3; min-height: 46px; margin-bottom: 12px; }
@@ -478,6 +481,63 @@ body.mobile #status { padding-right: 8px; }
     horse:  ["#c08a56", "#93603a", "#5e3a1c"],
     paper:  ["#ffffff", "#ffffff", "#cccccc"],
     leaf:   ["#b4e69a", "#66b84e", "#337a26"],
+    // batch A
+    a_wax:    ["#6e5c44", "#463828", "#2a2016"],
+    a_rock:   ["#d4cdbb", "#a59d89", "#6c6555"],
+    a_orb:    ["#e6d6ff", "#a882e8", "#6a46b0"],
+    a_marble: ["#ffffff", "#ebe7dc", "#aaa492"],
+    a_laurel: ["#a6d47c", "#5a9a36", "#2f6418"],
+    a_sand:   ["#f4e6c4", "#d9c194", "#9e8458"],
+    a_slate:  ["#8c96b0", "#5a6482", "#363e56"],
+    a_parch2: ["#efdcaa", "#dcc490", "#b0945c"],
+    // batch B
+    b_cap:    ["#7c7c94", "#4c4c60", "#2c2c38"],
+    b_tan:    ["#f4d8a0", "#d8ac6a", "#9c7038"],
+    b_glass:  ["#d4e4f6", "#a8c4e0", "#7896bc"],
+    b_beam:   ["#ffffff", "#fff6b0", "#ecd470"],
+    b_boxtop: ["#c8c8f6", "#a0a0ea", "#6c6cc8"],
+    b_boxside: ["#7474cc", "#4a4aa4", "#2e2e74"],
+    b_apple:  ["#ff8c7c", "#e03c2c", "#9c1e16"],
+    // batch C
+    c_flag:    ["#8fb6f2", "#3f73cf", "#22488f"],
+    c_loco:    ["#86c47a", "#3e8a40", "#1f5a24"],
+    c_tyre:    ["#7c7c7c", "#4c4c4c", "#2a2a2a"],
+    c_red:     ["#f2806a", "#d23c2a", "#8c2014"],
+    c_felt:    ["#a29684", "#706656", "#463e32"],
+    c_khaki:   ["#ecd8a2", "#ccb070", "#8e7640"],
+    c_shade:   ["#6a7488", "#323a4a", "#181c26"],
+    c_steel:   ["#e6edf5", "#a8b6c6", "#62738a"],
+    c_smoke:   ["#f4f4f4", "#d2d2d2", "#9a9a9a"],
+    c_water:   ["#c8e2fa", "#6aa6e8", "#3468b0"],
+    c_orbit:   ["#bfe4ff", "#5aa8e6", "#2a6aaa"],
+    c_enamel:  ["#8494aa", "#4e5d74", "#2a3446"],
+    c_chrome:  ["#f6f6f6", "#bcc0c6", "#73777e"],
+    c_leather: ["#7c6050", "#4c342a", "#2a1a14"],
+    c_oil:     ["#76768a", "#38383f", "#18181c"],
+    // batch D
+    d_olive:  ["#b4ba7c", "#848a4c", "#565c2a"],
+    d_sand:   ["#f6e6b0", "#e2c882", "#b09454"],
+    d_card:   ["#e8c890", "#c89c5c", "#8e6a34"],
+    d_bake:   ["#666666", "#3c3c3c", "#222222"],
+    d_paint:  ["#6fa8e8", "#2d68c4", "#1a3f80"],
+    d_tyre:   ["#5c5c5c", "#333333", "#1a1a1a"],
+    d_bin:    ["#7cc4e8", "#2f88c4", "#1c5a8a"],
+    d_bottle: ["#a8e0a0", "#4ca050", "#2a6a30"],
+    d_beige:  ["#fbf6e6", "#e4dbc0", "#b0a684"],
+    d_screen: ["#3c5a4c", "#1e3228", "#0e1a14"],
+    d_canvas: ["#fff4b8", "#f2d264", "#c09a2c"],
+    d_alu:    ["#e8eef4", "#b8c2cc", "#7a8692"],
+    // batch E
+    e_soil:    ["#a8774a", "#7a4e2a", "#4e2f14"],
+    e_robot:   ["#ffd070", "#f29a1e", "#a85e10"],
+    e_chip:    ["#9a9a9a", "#5c5c5c", "#363636"],
+    e_panel:   ["#9cc0f4", "#3c68c8", "#1e3c84"],
+    e_nylon:   ["#ff9ad8", "#e0409c", "#9c1c68"],
+    e_ice:     ["#ffffff", "#e4f4ff", "#a6cce8"],
+    e_stealth: ["#9296a0", "#60646e", "#3a3c44"],
+    e_laser:   ["#c4d0e0", "#8c9ab0", "#56627a"],
+    e_steam:   ["#ffffff", "#e0e0e0", "#a4a4a4"],
+    e_dish:    ["#ffffff", "#e2e6ea", "#a8b0b8"],
   };
   const R = (x, y, w, h) => ({ t: "r", x, y, w, h });
   const E = (cx, cy, rx, ry) => ({ t: "e", cx, cy, rx, ry: ry === undefined ? rx : ry });
@@ -577,6 +637,161 @@ body.mobile #status { padding-right: 8px; }
     const s = [];
     for (let k = 0; k < n; k++) { const a = a0 + k * 2 * Math.PI / n; s.push(L(cx, cy, cx + Math.cos(a) * r, cy + Math.sin(a) * r, w)); }
     return s;
+  }
+
+  // batch A
+  // a leaf: a pointed lens len long and wid wide, centred on cx, cy, its tip at angle a (radians)
+  function a_leaf(cx, cy, a, len, wid) {
+    const dx = Math.cos(a), dy = Math.sin(a), nx = -dy, ny = dx, h = len / 2, w = wid / 2;
+    return P(cx + dx * h, cy + dy * h,
+      cx + dx * h * 0.1 + nx * w, cy + dy * h * 0.1 + ny * w,
+      cx - dx * h, cy - dy * h,
+      cx + dx * h * 0.1 - nx * w, cy + dy * h * 0.1 - ny * w);
+  }
+  // is pixel x, y (its centre) inside the polygon p (flat x, y list)?
+  function a_inPoly(p, x, y) {
+    const px = x + 0.5, py = y + 0.5, n = p.length / 2; let c = false;
+    for (let i = 0, j = n - 1; i < n; j = i++) {
+      const xi = p[i * 2], yi = p[i * 2 + 1], xj = p[j * 2], yj = p[j * 2 + 1];
+      if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  }
+  // the pixels inside polygon a, outside polygon cut (if any) and well inside polygon b (all four
+  // neighbours in b too), as X; edge: only those with a neighbour outside a, or in cut (a shore line)
+  function a_clip(a, b, cut, edge) {
+    const isA = (x, y) => a_inPoly(a, x, y) && !(cut && a_inPoly(cut, x, y));
+    const s = [];
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+      if (!isA(x, y) || !a_inPoly(b, x, y) || !a_inPoly(b, x - 1, y) || !a_inPoly(b, x + 1, y) ||
+        !a_inPoly(b, x, y - 1) || !a_inPoly(b, x, y + 1)) continue;
+      if (edge && isA(x - 1, y) && isA(x + 1, y) && isA(x, y - 1) && isA(x, y + 1)) continue;
+      s.push(x + "," + y);
+    }
+    return X(s.join(" ") || "-1,-1");
+  }
+  // is pixel x, y (its centre) on the thick line l (an L shape)?
+  function a_onLine(l, x, y) {
+    const px = x + 0.5, py = y + 0.5, vx = l.x2 - l.x1, vy = l.y2 - l.y1, l2 = vx * vx + vy * vy;
+    let t = l2 ? ((px - l.x1) * vx + (py - l.y1) * vy) / l2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const dx = px - (l.x1 + t * vx), dy = py - (l.y1 + t * vy);
+    return dx * dx + dy * dy <= (l.w / 2) * (l.w / 2) + 0.001;
+  }
+  // the pixels of the stems (L shapes) that no leaf (P shapes) covers, as X: the gaps in a wreath
+  function a_gaps(leaves, stems) {
+    const s = [];
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++)
+      if (stems.some(l => a_onLine(l, x, y)) && !leaves.some(p => a_inPoly(p.p, x, y))) s.push(x + "," + y);
+    return X(s.join(" ") || "-1,-1");
+  }
+  // the wreath's leaves, and its two stems, which fill the gaps between them
+  const a_wreath = [
+    a_leaf(9, 24, -2.3, 7, 3.6), a_leaf(5.5, 19, -1.9, 7, 3.6), a_leaf(4.5, 13, -1.4, 7, 3.6), a_leaf(6.5, 7.5, -1.0, 7, 3.6),
+    a_leaf(11.5, 20.5, -2.6, 6, 3.2), a_leaf(9.5, 15.5, -2.0, 6, 3.2), a_leaf(10, 10, -1.3, 6, 3.2),
+    a_leaf(23, 24, -0.84, 7, 3.6), a_leaf(26.5, 19, -1.24, 7, 3.6), a_leaf(27.5, 13, -1.74, 7, 3.6), a_leaf(25.5, 7.5, -2.14, 7, 3.6),
+    a_leaf(20.5, 20.5, -0.54, 6, 3.2), a_leaf(22.5, 15.5, -1.14, 6, 3.2), a_leaf(22, 10, -1.84, 6, 3.2)];
+  const a_stems = [...PL(2.2, 15, 26, 11, 24, 8, 20, 7, 15, 7.5, 10, 9, 6), ...PL(2.2, 17, 26, 21, 24, 24, 20, 25, 15, 24.5, 10, 23, 6)];
+  // the map's three folded panels, its sea and an island in it
+  const a_panels = [
+    [2, 5, 11, 8, 11, 28, 2, 25],
+    [11, 8, 20, 5, 20, 25, 11, 28],
+    [20, 5, 29, 8, 29, 28, 20, 25],
+  ];
+  const a_sea = [15, 0, 32, 0, 32, 32, 12, 32, 12, 27, 14, 24, 13, 20, 16, 17, 16, 13, 14, 10, 16, 6];
+  const a_isle = [22, 12, 25, 10, 28, 11, 28, 15, 25, 17, 22, 16];
+  // batch B
+  // a straight bar from (x1,y1) to (x2,y2), w1 wide at the start and w2 at the end, square ends
+  function b_bar(x1, y1, x2, y2, w1, w2) {
+    const l = Math.hypot(x2 - x1, y2 - y1), nx = -(y2 - y1) / l, ny = (x2 - x1) / l;
+    const a = w1 / 2, c = (w2 === undefined ? w1 : w2) / 2;
+    return P(x1 + nx * a, y1 + ny * a, x2 + nx * c, y2 + ny * c, x2 - nx * c, y2 - ny * c, x1 - nx * a, y1 - ny * a);
+  }
+  // an n-pointed star: points at radius r1, notches at r2, first point straight up
+  function b_star(cx, cy, r1, r2, n) {
+    const p = [];
+    for (let k = 0; k < n * 2; k++) { const a = -Math.PI / 2 + k * Math.PI / n, r = k % 2 ? r2 : r1; p.push(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
+    return P(...p);
+  }
+  // batch C
+  // a cloth waving along x: its top edge and its bottom edge follow one sine
+  function c_wavey(x, x0, top, amp, per, ph) { return top + amp * Math.sin((x - x0) / per * 2 * Math.PI + ph); }
+  function c_flagPoly(x0, x1, top, h, amp, per, ph) {
+    const p = [];
+    for (let x = x0; x <= x1; x++) p.push(x, c_wavey(x, x0, top, amp, per, ph));
+    for (let x = x1; x >= x0; x--) p.push(x, c_wavey(x, x0, top, amp, per, ph) + h);
+    return P(...p);
+  }
+  // the pixels of the cloth's folds that face away (dark) or towards the light (light)
+  function c_flagFolds(x0, x1, top, h, amp, per, ph, dark) {
+    const px = [];
+    for (let x = x0 + 1; x < x1 - 1; x++) {
+      const c = Math.cos(((x + 0.5) - x0) / per * 2 * Math.PI + ph);
+      if (dark ? c < -0.55 : c > 0.55) {
+        const y0 = Math.ceil(c_wavey(x + 0.5, x0, top, amp, per, ph) + 1), y1 = Math.floor(c_wavey(x + 0.5, x0, top, amp, per, ph) + h - 1.5);
+        for (let y = y0; y <= y1; y++) px.push(x + "," + y);
+      }
+    }
+    return X(px.join(" ") || "-1,-1");
+  }
+  // a tilted ellipse as a thick line, and a point on it
+  function c_at(cx, cy, rx, ry, a, t) {
+    return [cx + rx * Math.cos(t) * Math.cos(a) - ry * Math.sin(t) * Math.sin(a),
+            cy + rx * Math.cos(t) * Math.sin(a) + ry * Math.sin(t) * Math.cos(a)];
+  }
+  function c_ellipse(cx, cy, rx, ry, a, w) {
+    const p = [];
+    for (let k = 0; k <= 48; k++) p.push(...c_at(cx, cy, rx, ry, a, k * 2 * Math.PI / 48));
+    return PL(w, ...p);
+  }
+  // batch D
+  // a polygon given in local coordinates (x, y pairs), turned by a radians and moved to cx, cy
+  function d_rot(cx, cy, a, ...p) {
+    const c = Math.cos(a), s = Math.sin(a), q = [];
+    for (let i = 0; i < p.length; i += 2) q.push(cx + p[i] * c - p[i + 1] * s, cy + p[i] * s + p[i + 1] * c);
+    return P(...q);
+  }
+  // batch E
+  // a pointed leaf from its stalk end (x1, y1) to its tip (x2, y2), w wide
+  function e_leaf(x1, y1, x2, y2, w) {
+    const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy), nx = -dy / l * w / 2, ny = dx / l * w / 2;
+    const at = (t, s) => [x1 + dx * t + nx * s, y1 + dy * t + ny * s];
+    return P(...at(0, 0), ...at(0.3, 0.9), ...at(0.6, 1), ...at(1, 0), ...at(0.6, -1), ...at(0.3, -0.9));
+  }
+  // an ellipse turned by deg degrees, as a polygon
+  function e_rotE(cx, cy, rx, ry, deg) {
+    const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), p = [];
+    for (let k = 0; k < 40; k++) {
+      const t = k * 2 * Math.PI / 40, x = Math.cos(t) * rx, y = Math.sin(t) * ry;
+      p.push(cx + x * c - y * s, cy + x * s + y * c);
+    }
+    return P(...p);
+  }
+  // a double helix standing upright: the two strands, with the front strand over
+  // the back one at each crossing, and the rungs between them
+  function e_helix(cx, y0, y1, r, period, w, ma, mb, rungs) {
+    const xs = (y, ph) => cx + r * Math.sin((y - y0) * 2 * Math.PI / period + ph);
+    const strand = (ph, from, to) => { const p = []; for (let y = from; y <= to + 0.001; y += 0.5) p.push(xs(y, ph), y); return PL(w, ...p); };
+    const layers = [];
+    const rs = [];
+    for (let y = y0 + 2; y <= y1 - 1; y += 3) {
+      const a = xs(y, 0), b = xs(y, Math.PI);
+      if (Math.abs(a - b) > 3) rs.push(R(Math.min(a, b), y, Math.abs(a - b), 2));
+    }
+    layers.push({ flat: rungs, o: false, s: rs });
+    layers.push({ m: mb, s: strand(Math.PI, y0, y1) });
+    layers.push({ m: ma, s: strand(0, y0, y1) });
+    // where strand b is in front, draw it again over a, with its own edge
+    const q = period / 4, fronts = [];
+    for (let yc = y0 + period / 2; yc < y1; yc += period) fronts.push(strand(Math.PI, yc - q * 0.55, yc + q * 0.55));
+    const whole = strand(Math.PI, y0, y1);
+    const edge = []; for (let yc = y0 + period / 2; yc < y1; yc += period) {
+      const p = []; for (let y = yc - q * 0.55; y <= yc + q * 0.55 + 0.001; y += 0.5) p.push(xs(y, Math.PI), y);
+      edge.push(PL(w + 2, ...p));
+    }
+    layers.push({ flat: "#000000", o: false, s: edge.flat(), cut: whole });
+    layers.push({ m: mb, o: false, s: fronts.flat() });
+    return layers;
   }
 
   const DEFS = {
@@ -787,6 +1002,585 @@ body.mobile #status { padding-right: 8px; }
       { m: "steel", s: [R(12, 2, 8, 2)] },
       { flat: "#ffffff", o: false, s: [X("14,6 14,7 14,8 14,9")] },
     ],
+    // the techs of Civilization III, drawn for Tech Trees in batches A–E
+    // Alphabet: a wax writing tablet, letters scratched in it, and its stylus
+    tablet: [
+      { m: "wood", s: [R(4, 2, 21, 27)] },
+      { m: "a_wax", s: [R(7, 5, 15, 21)] },
+      { flat: "#e2d2a8", o: false, s: [
+        L(9.5, 15, 11.5, 8, 1), L(11.5, 8, 13.5, 15, 1), R(10, 12, 3, 1),
+        R(15, 8, 1, 7), R(16, 8, 3, 1), R(16, 11, 3, 1), R(16, 14, 3, 1), X("19,9 19,10 19,12 19,13"),
+        R(9, 18, 10, 1), R(9, 21, 7, 1)] },
+      { m: "bronze", s: [L(16, 29, 28, 9, 2.6)] },
+      { m: "bronze", s: [P(27, 10, 29.6, 5, 30, 9)] },
+    ],
+    // Warrior Code: a round wooden shield with a spear behind it
+    shield: [
+      { m: "dwood", s: [L(3, 29, 25, 5.5, 2.4)] },
+      { m: "steel", s: [P(28.8, 1.2, 27.4, 6.4, 25, 7.6, 23.6, 4.8, 24.4, 3.4)] },
+      { m: "wood", s: [E(15, 17, 11.5, 11.5)] },
+      { flat: "#74481f", o: false, s: [R(10, 7, 1, 20), R(15, 6, 1, 22), R(20, 7, 1, 20)] },
+      { m: "iron", s: [E(15, 17, 11.5, 11.5)], cut: [E(15, 17, 9.4, 9.4)] },
+      { m: "iron", s: [E(15, 17, 3.6, 3.6)] },
+    ],
+    // Ceremonial Burial: a dolmen, two standing stones under a capstone, on a grass mound
+    dolmen: [
+      { m: "leaf", s: [P(2, 29, 6, 24, 26, 24, 30, 29)] },
+      { flat: "#3a352c", o: false, s: [R(11, 12, 10, 14)] },
+      { m: "a_rock", s: [P(6, 13, 12, 12, 13, 26, 5, 26)] },
+      { m: "a_rock", s: [P(19, 12, 25, 13, 27, 26, 19, 26)] },
+      { m: "a_rock", s: [P(2, 9, 6, 5, 17, 3, 27, 4, 30, 9, 26, 12, 9, 13, 3, 12)] },
+      { flat: "#6c6555", o: false, s: [X("9,17 9,18 10,19 22,16 23,17 23,18 13,7 14,7 21,8 22,8")] },
+    ],
+    // Mysticism: a crystal ball on a small stand
+    crystal: [
+      { m: "a_orb", s: [E(16, 13, 11, 11)] },
+      { flat: "#c8aef6", o: false, s: [E(13.5, 10.5, 5.5, 5)] },
+      { flat: "#c8aef6", o: false, s: [E(16, 13, 9, 9)], cut: [E(14, 11, 9, 9)] },
+      { flat: "#ffffff", o: false, s: [X("10,7 11,6 12,6 9,8 9,9")] },
+      { m: "gold", s: [P(9, 22, 23, 22, 21, 25, 11, 25)] },
+      { m: "dwood", s: [P(8, 26, 24, 26, 26, 29, 6, 29)] },
+    ],
+    // Code of Laws: a pair of balance scales
+    scales: [
+      { flat: "#262626", o: false, s: [L(7.5, 10, 3.5, 20, 1), L(7.5, 10, 11.5, 20, 1), L(25.5, 10, 21.5, 20, 1), L(25.5, 10, 29.5, 20, 1)] },
+      { m: "gold", s: [R(15, 5, 3, 21)] },
+      { m: "gold", s: [R(4, 8, 25, 2)] },
+      { m: "gold", s: [E(16.5, 4, 2.2, 2.2)] },
+      { m: "gold", s: [E(7.5, 20, 4.5, 4)], cut: [R(0, 0, 32, 20)] },
+      { m: "gold", s: [E(25.5, 20, 4.5, 4)], cut: [R(0, 0, 32, 20)] },
+      { m: "gold", s: [P(11, 29, 22, 29, 19, 25, 14, 25)] },
+    ],
+    // Map Making: a folded map, a coast and an island, and a dotted route between them
+    map: [
+      { m: "parch", s: [P(...a_panels[0])] },
+      { m: "a_parch2", s: [P(...a_panels[1])] },
+      { flat: "#8fb8e4", o: false, s: [a_clip(a_sea, a_panels[1], a_isle)] },
+      { flat: "#5b8fd0", o: false, s: [a_clip(a_sea, a_panels[1], a_isle, true)] },
+      { m: "parch", s: [P(...a_panels[2])] },
+      { flat: "#a8ccf0", o: false, s: [a_clip(a_sea, a_panels[2], a_isle)] },
+      { flat: "#5b8fd0", o: false, s: [a_clip(a_sea, a_panels[2], a_isle, true)] },
+      { flat: "#9e8458", o: false, s: [X("3,11 4,10 5,9 6,10 7,9 8,8 9,9 10,10")] },
+      { flat: "#c43232", o: false, s: [X("6,14 7,14 9,16 10,16 12,18 13,18 15,20 16,20 18,20 19,20 21,19 22,18")] },
+      { flat: "#c43232", o: false, s: [X("24,12 26,12 25,13 24,14 26,14")] },
+    ],
+    // Polytheism: a temple front, columns under a pediment
+    temple: [
+      { flat: "#4a4438", o: false, s: [R(4, 14, 24, 11)] },
+      { m: "a_marble", s: [P(2, 11, 16, 3, 30, 11)] },
+      { m: "a_marble", s: [R(3, 11, 26, 3)] },
+      { m: "a_marble", s: [R(5, 15, 3, 10), R(11, 15, 3, 10), R(18, 15, 3, 10), R(24, 15, 3, 10)] },
+      { m: "a_marble", s: [R(3, 25, 26, 2)] },
+      { m: "a_marble", s: [R(2, 27, 28, 2)] },
+      { flat: "#aaa492", o: false, s: [L(8, 9.5, 16, 5, 1), L(16, 5, 24, 9.5, 1)] },
+    ],
+    // The Republic: a laurel wreath tied with a ribbon
+    laurel: [
+      { m: "a_laurel", s: [...a_wreath, ...a_stems] },
+      { flat: "#2f6418", o: false, s: [a_gaps(a_wreath, a_stems)] },
+      { m: "wax", s: [P(16, 25, 11, 22, 11, 28), P(16, 25, 21, 22, 21, 28), P(15, 25, 12, 30, 14, 30, 16, 27, 18, 30, 20, 30, 17, 25)] },
+    ],
+    // Monarchy: a king's crown
+    crown: [
+      { m: "wax", s: [E(16, 15, 9, 6)] },
+      { m: "gold", s: [P(4, 21, 4, 9, 10, 16, 16, 6, 22, 16, 28, 9, 28, 21)] },
+      { m: "gold", s: [E(4, 8, 2.2, 2.2), E(16, 5, 2.2, 2.2), E(28, 8, 2.2, 2.2)] },
+      { m: "gold", s: [R(4, 20, 24, 7)] },
+      { m: "wax", s: [E(16, 23.5, 2, 2)] },
+      { m: "sea", s: [E(9.5, 23.5, 1.6, 1.6), E(22.5, 23.5, 1.6, 1.6)] },
+    ],
+    // Monotheism: a cathedral front with a rose window
+    cathedral: [
+      { m: "a_slate", s: [P(3, 9, 6.5, 1, 10, 9), P(22, 9, 25.5, 1, 29, 9)] },
+      { m: "a_sand", s: [R(3, 9, 7, 21), R(22, 9, 7, 21)] },
+      { m: "a_sand", s: [P(10, 13, 16, 6, 22, 13, 22, 30, 10, 30)] },
+      { m: "sea", s: [E(16, 16, 4, 4)] },
+      { flat: "#ffcc33", o: false, s: [X("14,14 17,14 14,17 17,17")] },
+      { flat: "#c43232", o: false, s: [R(15, 15, 2, 2)] },
+      { flat: "#262626", o: false, s: [R(14, 24, 4, 6), R(15, 23, 2, 1), R(6, 13, 1, 6), R(25, 13, 1, 6), R(5, 22, 3, 5), R(24, 22, 3, 5)] },
+    ],
+    // Chivalry: a knight's great helm with a plume
+    helmet: [
+      { m: "wax", s: [P(15, 10, 13.5, 6, 15.5, 2.5, 21, 1, 26, 2, 29, 5, 30, 10, 30, 16, 27.5, 14, 25, 9.5, 21.5, 8.5, 19.5, 10, 18, 10)] },
+      { flat: "#861c1c", o: false, s: [L(18, 6, 21, 3.5, 1), L(23, 4.5, 26, 5.5, 1), L(27.5, 8, 28.5, 12, 1)] },
+      { m: "steel", s: [R(7, 16, 19, 13), E(16.5, 16, 9.5, 7)] },
+      { flat: "#aaaaaa", o: false, s: [R(22, 12, 3, 16)] },
+      { flat: "#262626", o: false, s: [R(9, 18, 6, 2), R(18, 18, 6, 2)] },
+      { flat: "#ffffff", o: false, s: [R(15, 10, 1, 19), R(9, 13, 1, 4), R(9, 21, 1, 7)] },
+      { flat: "#888888", o: false, s: [R(17, 10, 1, 19), X("19,23 21,23 20,25 22,25 19,27 21,27")] },
+    ],
+    // Invention: a mechanical bracket clock, its hands at three
+    clock: [
+      { m: "gold", s: [E(16, 5, 4, 3.2)], cut: [E(16, 5, 2, 1.4), R(0, 5, 32, 4)] },
+      { m: "gold", s: [R(6, 27, 3, 2), R(23, 27, 3, 2)] },
+      { m: "dwood", s: [R(5, 10, 22, 18), E(16, 10, 11, 4.5)] },
+      { m: "gold", s: [E(16, 17, 8.5, 8.5)] },
+      { m: "paper", s: [E(16, 17, 6.5, 6.5)] },
+      { flat: "#888888", o: false, s: [R(15, 21, 2, 2), R(10, 16, 2, 2)] },
+      { flat: "#262626", o: false, s: [R(15, 11, 2, 7), R(15, 16, 6, 2)] },
+    ],
+    // Education: a graduation cap with its tassel
+    mortarboard: [
+      { m: "b_cap", s: [P(8, 14, 24, 14, 24, 24, 20, 26, 12, 26, 8, 24)] },
+      { m: "b_cap", o: false, s: [P(1, 11, 16, 18, 31, 11, 31, 13, 16, 20, 1, 13)] },
+      { m: "b_cap", s: [P(1, 11, 16, 4, 31, 11, 16, 18)] },
+      { flat: "#dcae3c", o: false, s: [L(16, 11, 26, 13.5, 1.6)] },
+      { m: "gold", s: [R(26, 13, 2, 9)] },
+      { m: "gold", s: [P(25, 21, 29, 21, 30, 28, 24, 28)] },
+      { m: "gold", s: [E(16, 11, 1.6, 1.6)] },
+    ],
+    // Music Theory: a lute, its pegbox bent back
+    lute: [
+      { m: "dwood", s: [b_bar(18, 14, 26, 6, 3.4)] },
+      { m: "dwood", s: [b_bar(25, 5, 29.5, 9.5, 3.2, 2.4)] },
+      { m: "b_tan", s: [E(12, 20, 9, 9), P(5.6, 13.6, 18.5, 10.5, 21.5, 13.5, 18.4, 26.4)] },
+      { flat: "#4e2f12", o: false, s: [E(12, 19, 2.6, 2.6)] },
+      { flat: "#6a4020", o: false, s: [L(5, 23, 9, 27, 1.6)] },
+      { flat: "#fdf6e0", o: false, s: [L(7.5, 24.5, 26, 6, 1)] },
+    ],
+    // Gunpowder: a powder keg with its fuse lit
+    keg: [
+      { m: "wood", s: [P(8, 10, 24, 10, 26, 14, 27, 20, 26, 26, 24, 30, 8, 30, 6, 26, 5, 20, 6, 14)] },
+      { flat: "#6a4020", o: false, s: [R(11, 11, 1, 19), R(16, 11, 1, 19), R(21, 11, 1, 19)] },
+      { m: "iron", s: [P(8, 10, 24, 10, 26, 14, 27, 20, 26, 26, 24, 30, 8, 30, 6, 26, 5, 20, 6, 14)], cut: [R(0, 0, 32, 13), R(0, 15, 32, 10), R(0, 27, 32, 8)] },
+      { m: "wood", s: [E(16, 10, 8, 2.5)] },
+      { flat: "#262626", o: false, s: [PL(1.6, 17.5, 9, 18.5, 6.5, 21, 5.5)] },
+      { m: "flame", s: [b_star(23.5, 5, 4.2, 1.8, 6)] },
+    ],
+    // Astronomy: a brass telescope on a tripod
+    telescope: [
+      { m: "dwood", s: [L(19, 20, 11, 30, 2), L(19.5, 20, 19.5, 30, 2), L(20, 20, 27, 30, 2)] },
+      { m: "iron", s: [R(17, 17, 5, 4)] },
+      { m: "gold", s: [b_bar(5, 26, 8.4, 23.1, 2.6)] },
+      { m: "gold", s: [b_bar(8.4, 23.1, 14.4, 17.9, 4)] },
+      { m: "gold", s: [b_bar(14.4, 17.9, 25.6, 8.2, 6)] },
+      { m: "gold", s: [b_bar(24.5, 9.2, 28, 6.1, 7.2)] },
+    ],
+    // Democracy: a ballot box with a paper going in
+    ballot: [
+      { m: "b_boxtop", s: [P(4, 15, 10, 11, 28, 11, 22, 15)] },
+      { flat: "#262626", o: false, s: [R(10, 12, 12, 2)] },
+      { m: "paper", s: [P(11, 3, 21, 3, 21, 12, 11, 12)] },
+      { flat: "#262626", o: false, s: [X("13,7 14,8 15,9 16,8 17,7 18,6 19,5")] },
+      { m: "cover", s: [R(4, 16, 18, 13)] },
+      { m: "b_boxside", s: [P(23, 16, 28, 12, 28, 25, 23, 29)] },
+    ],
+    // Economics: a tied money bag
+    moneybag: [
+      { m: "b_tan", s: [E(16, 22, 11, 8.5), P(12, 11, 20, 11, 23, 16, 9, 16)] },
+      { m: "b_tan", s: [P(10.5, 5, 21.5, 5, 20, 10, 12, 10), E(11, 5, 2.6, 2.6), E(16, 4, 2.8, 2.8), E(21, 5, 2.6, 2.6)] },
+      { flat: "#9c7038", o: false, s: [X("13,7 13,8 16,7 16,8 19,7 19,8")] },
+      { m: "wax", s: [R(11, 9, 10, 2)] },
+      { m: "gold", s: [E(25, 25, 5, 5)], cut: [R(24, 24, 2, 2)] },
+    ],
+    // Physics: a glass prism splitting a beam of light
+    prism: [
+      { m: "b_beam", s: [R(0, 18, 6, 2)] },
+      { m: "paper", s: [P(21, 15, 31, 12, 31, 28, 22.5, 18)] },
+      { flat: "#e03c2c", o: false, s: [P(21, 15, 31, 12, 31, 16, 21.4, 15.75)] },
+      { flat: "#ffcc33", o: false, s: [P(21.4, 15.75, 31, 16, 31, 20, 21.8, 16.5)] },
+      { flat: "#66b84e", o: false, s: [P(21.8, 16.5, 31, 20, 31, 24, 22.1, 17.25)] },
+      { flat: "#5b8fd0", o: false, s: [P(22.1, 17.25, 31, 24, 31, 28, 22.5, 18)] },
+      { m: "b_glass", s: [P(12, 6, 15, 3, 26, 25, 23, 28)] },
+      { m: "glass", s: [P(12, 6, 23, 28, 1, 28)] },
+      { flat: "#fff6b0", o: false, s: [L(6, 18.5, 18, 17, 1.2)] },
+    ],
+    // Metallurgy: a bronze cannon on its carriage
+    cannon: [
+      { m: "dwood", s: [P(1, 26, 3, 28, 15, 22, 14, 18)] },
+      { m: "bronze", s: [b_bar(5, 13.5, 28, 10, 7.5, 5.5)] },
+      { m: "bronze", s: [b_bar(25.5, 10.4, 29.5, 9.8, 6.6)] },
+      { m: "bronze", s: [E(3.4, 13.8, 2.2, 2.2)] },
+      { flat: "#82501e", o: false, s: [L(10.5, 9.5, 11, 16.5, 1), L(20.5, 8, 21, 14.5, 1)] },
+      { m: "dwood", o: false, s: spokes(14, 21.5, 5.5, 6, 1.6, 0) },
+      { m: "wood", s: [E(14, 21.5, 7, 7)], cut: [E(14, 21.5, 5, 5)] },
+      { m: "iron", s: [E(14, 21.5, 1.5, 1.5)] },
+    ],
+    // Free Artistry: a painter's palette and brush
+    palette: [
+      { m: "b_tan", s: [E(15, 17, 13.5, 10.5)], cut: [E(8, 21, 2.2, 2), E(2.5, 25.5, 4, 3.6)] },
+      { m: "wax", o: false, s: [E(8, 12.5, 2.9, 2.7)] },
+      { m: "flame", o: false, s: [E(14.5, 9.5, 2.9, 2.7)] },
+      { m: "sea", o: false, s: [E(21, 10, 2.9, 2.7)] },
+      { m: "leaf", o: false, s: [E(25.5, 15.5, 2.9, 2.7)] },
+      { m: "dwood", s: [b_bar(29.5, 30, 21, 21.5, 2.6, 2)] },
+      { m: "steel", s: [b_bar(21, 21.5, 18.5, 19, 2.6)] },
+      { m: "wax", s: [P(18.5, 17.2, 16.7, 19, 14.5, 15, 14, 14.5)] },
+    ],
+    // Theory of Gravity: an apple with a leaf
+    apple: [
+      { m: "dwood", s: [L(16, 11, 17.5, 4, 2)] },
+      { m: "leaf", s: [P(18, 7, 21, 4, 27, 3, 25, 7, 20, 9)] },
+      { m: "b_apple", s: [E(11.5, 18, 8, 9.5), E(20.5, 18, 8, 9.5), E(16, 21, 10, 8)] },
+      { flat: "#ffffff", o: false, s: [X("8,13 7,14 7,15 9,12")] },
+    ],
+    // Magnetism: a mariner's compass in a brass case
+    compass: [
+      { m: "gold", s: [E(16, 16, 13, 13)] },
+      { m: "cloth", s: [E(16, 16, 10, 10)] },
+      { flat: "#444444", o: false, s: [R(6, 15, 3, 2), R(23, 15, 3, 2)] },
+      { m: "wax", s: [P(16, 5.5, 20, 16, 12, 16)] },
+      { m: "iron", s: [P(12, 16, 20, 16, 16, 26.5)] },
+      { m: "gold", s: [E(16, 16, 1.6, 1.6)] },
+    ],
+    // Military Tradition: a medal on a ribbon
+    medal: [
+      { m: "wax", s: [P(9, 1, 23, 1, 23, 10, 16, 14, 9, 10)] },
+      { flat: "#861c1c", o: false, s: [R(13, 2, 1, 9), R(18, 2, 1, 9)] },
+      { m: "gold", s: [E(16, 22, 8, 8)] },
+      { flat: "#a2761c", o: false, s: [E(16, 22, 6, 6)], cut: [E(16, 22, 5, 5)] },
+    ],
+    // Nationalism: a flag on a pole
+    flag: [
+      { m: "dwood", s: [R(4, 5, 3, 25)] },
+      { m: "gold", s: [E(5.5, 3.5, 2.5, 2.5)] },
+      { m: "c_flag", s: [c_flagPoly(7, 29, 6, 15, 1.6, 22, 0)] },
+      { flat: "#22488f", o: false, s: [c_flagFolds(7, 29, 6, 15, 1.6, 22, 0, true)] },
+      { flat: "#8fb6f2", o: false, s: [c_flagFolds(7, 29, 6, 15, 1.6, 22, 0, false)] },
+    ],
+    // Steam Power: a steam locomotive
+    locomotive: [
+      { m: "c_smoke", s: [E(21.5, 3, 3.5, 2.2), E(15.5, 3.5, 2.6, 1.8)] },
+      { m: "iron", s: [R(20, 6, 6, 2), R(21, 8, 4, 4)] },
+      { m: "gold", s: [E(15.5, 11, 2.5, 2)] },
+      { m: "c_loco", s: [R(10, 11, 15, 9), E(25, 15.5, 2, 4.5)] },
+      { flat: "#dcae3c", o: false, s: [R(19, 12, 1, 7)] },
+      { m: "iron", s: [R(1, 6, 11, 2)] },
+      { m: "c_loco", s: [R(2, 8, 9, 12)] },
+      { m: "glass", s: [R(4, 10, 4, 4)] },
+      { m: "iron", s: [R(3, 20, 24, 2)] },
+      { m: "c_red", s: [E(9, 25, 4, 4)] },
+      { m: "c_red", s: [E(18, 25, 4, 4)] },
+      { m: "iron", s: [P(25, 22, 28, 22, 31, 29, 24, 29)] },
+      { flat: "#262626", o: false, s: [R(8, 24, 2, 2), R(17, 24, 2, 2)] },
+    ],
+    // Medicine: a mortar and pestle
+    pestle: [
+      { m: "stone", s: [R(11, 25, 10, 4)] },
+      { m: "stone", s: [E(16, 13, 13, 3), E(16, 14, 13, 12)], cut: [R(0, 0, 32, 10)] },
+      { flat: "#6e6a60", o: false, s: [E(16, 12.5, 10.5, 1.8)] },
+      { m: "wood", s: [L(15, 12, 25, 3, 4), E(25.5, 3, 2.6)], cut: [R(0, 14, 32, 18)] },
+      { m: "leaf", s: [E(8.5, 9, 3, 1.5), E(11, 7.5, 1.4, 3)] },
+    ],
+    // Industrialization: a factory with smokestacks
+    factory: [
+      { m: "c_smoke", s: [E(9, 2.5, 2.6, 1.8), E(14, 2.5, 2.2, 1.6)] },
+      { m: "brick", s: [R(3, 5, 4, 13)] },
+      { m: "brick", s: [R(9, 8, 3, 10)] },
+      { m: "iron", s: [P(11, 17, 17, 11, 17, 17), P(17, 17, 23, 11, 23, 17), P(23, 17, 29, 11, 29, 17)] },
+      { m: "brick", s: [R(2, 17, 28, 12)] },
+      { m: "flame", s: [R(5, 20, 3, 5), R(11, 20, 3, 5), R(17, 20, 3, 5), R(23, 20, 3, 5)] },
+    ],
+    // Sanitation: a water tap and a drop
+    faucet: [
+      { m: "c_chrome", s: [R(1, 7, 4, 12)] },
+      { m: "c_chrome", s: [R(5, 9, 8, 7)] },
+      { m: "c_chrome", s: [R(14, 4, 4, 4)] },
+      { m: "c_chrome", s: [R(9, 1, 14, 4)] },
+      { m: "c_chrome", s: [P(11, 7, 22, 7, 26, 9, 28, 12, 29, 16, 29, 22, 23, 22, 23, 18, 21, 16, 11, 16)] },
+      { m: "c_water", s: [E(26, 27.5, 2.8, 2.8), P(23.3, 27, 26, 23.5, 28.7, 27)] },
+    ],
+    // Communism: a farm tractor
+    tractor: [
+      { m: "iron", s: [R(23, 4, 2, 9)] },
+      { m: "c_red", s: [R(3, 3, 13, 10)] },
+      { m: "glass", s: [R(5, 5, 9, 6)] },
+      { m: "c_red", s: [R(14, 12, 15, 8)] },
+      { m: "c_red", s: [E(10, 21, 10.5)], cut: [E(10, 21, 9), R(0, 21, 32, 12)] },
+      { m: "c_tyre", s: [E(10, 21, 8.5)], cut: [E(10, 21, 4.5)] },
+      { m: "gold", s: [E(10, 21, 4.5)] },
+      { m: "c_tyre", s: [E(25, 25.5, 4.5)] },
+      { m: "gold", s: [E(25, 25.5, 2.2)] },
+    ],
+    // Espionage: a spy's hat, dark glasses and turned-up collar
+    spy: [
+      { flat: "#4a4440", o: false, s: [P(8, 15, 24, 15, 23, 22, 16, 26, 9, 22)] },
+      { m: "c_khaki", s: [P(2, 31, 3, 26, 6, 23, 8, 20, 12, 22, 16, 26, 20, 22, 24, 20, 26, 23, 29, 26, 30, 31)] },
+      { flat: "#8e7640", o: false, s: [L(8.5, 21, 12, 27, 1), L(23.5, 21, 20, 27, 1), R(16, 26, 1, 5)] },
+      { m: "c_shade", s: [E(11, 18.5, 4, 3), E(21, 18.5, 4, 3), R(14, 17, 4, 1.5)] },
+      { flat: "#ffffff", o: false, s: [X("9,17 10,17 19,17 20,17")] },
+      { m: "c_felt", s: [P(9, 12, 10, 5, 13, 3, 16, 5, 19, 3, 22, 5, 23, 12)] },
+      { m: "c_felt", s: [E(16, 13, 14, 2.8)] },
+      { flat: "#262626", o: false, s: [R(9, 9, 14, 2)] },
+    ],
+    // The Corporation: a briefcase
+    briefcase: [
+      { m: "c_leather", s: [R(11, 4, 10, 7)], cut: [R(13, 6, 6, 5), X("11,4 20,4")] },
+      { m: "c_leather", s: [R(2, 10, 28, 18)], cut: [X("2,10 29,10 2,27 29,27")] },
+      { m: "c_leather", s: [R(2, 10, 28, 6)], cut: [X("2,10 29,10")] },
+      { m: "gold", s: [R(7, 14, 4, 5), R(21, 14, 4, 5)] },
+    ],
+    // Scientific Method: a microscope
+    microscope: [
+      { m: "c_enamel", s: [PL(5, 22, 27, 23.5, 20, 23, 14, 20, 10), R(6, 26, 20, 4)] },
+      { m: "c_chrome", s: [L(11.5, 4, 15, 16, 6.5)] },
+      { m: "iron", s: [L(10.5, 1.5, 11.2, 3.5, 4.5)] },
+      { m: "c_enamel", s: [R(7, 19, 15, 3)] },
+    ],
+    // Refining: an oil derrick and a drop of oil
+    derrick: [
+      { m: "wood", s: [L(5, 29, 12.5, 5, 2.6), L(22, 29, 14.5, 5, 2.6), L(6.5, 23, 20.5, 23, 2), L(8.5, 16, 18.5, 16, 2), L(10, 10.5, 17, 10.5, 2)] },
+      { flat: "#6a4020", o: false, s: [L(7, 27.5, 19.5, 24, 1.4), L(9, 21.5, 18, 17.5, 1.4), L(10.5, 14.5, 16, 12, 1.4)] },
+      { m: "iron", s: [R(9, 2, 9, 3)] },
+      { m: "dwood", s: [R(2, 28, 23, 3)] },
+      { m: "c_oil", s: [E(25.5, 25, 4.5, 4.5), P(21.3, 23.5, 25.5, 14, 29.7, 23.5)] },
+      { flat: "#ffffff", o: false, s: [X("23,23 23,24 24,22")] },
+    ],
+    // Steel: a steel I-beam
+    girder: [
+      { m: "c_steel", s: [R(2, 12, 18, 5), R(8, 17, 6, 7), R(2, 24, 18, 5)] },
+      { m: "c_steel", s: [P(2, 12, 20, 12, 29, 3, 11, 3)] },
+      { m: "c_steel", s: [P(20, 12, 20, 17, 29, 8, 29, 3)] },
+      { m: "c_steel", s: [P(14, 17, 14, 24, 23, 15, 23, 8)] },
+      { m: "c_steel", s: [P(14, 24, 20, 24, 29, 15, 23, 15)] },
+      { m: "c_steel", s: [P(20, 24, 20, 29, 29, 20, 29, 15)] },
+    ],
+    // Atomic Theory: an atom, its nucleus and three orbits
+    atom: [
+      { m: "c_orbit", s: [c_ellipse(16, 16, 12, 4.5, 0, 2), c_ellipse(16, 16, 12, 4.5, Math.PI / 3, 2), c_ellipse(16, 16, 12, 4.5, 2 * Math.PI / 3, 2)] },
+      { m: "wax", s: [E(16, 16, 4, 4)] },
+    ],
+    // Combustion: an engine piston on its connecting rod
+    piston: [
+      { m: "iron", s: [P(14, 13, 18, 13, 13, 25, 9, 24)] },
+      { m: "iron", s: [E(10, 26, 4.5, 4.5)], cut: [E(10, 26, 2, 2)] },
+      { m: "d_alu", s: [R(7, 4, 18, 13), E(16, 4, 9, 2.5)] },
+      { flat: "#7a8692", o: false, s: [R(7, 6, 18, 2), R(7, 9, 18, 2)] },
+      { m: "iron", s: [E(16, 14, 2, 2)] },
+    ],
+    // Replaceable Parts: a wrench and a nut
+    wrench: [
+      { m: "iron", s: [L(8, 24, 21, 11, 5), E(22.5, 9.5, 7, 7), E(7, 25, 5, 5)],
+        cut: [P(20.4, 7.4, 27.5, 0.3, 31.7, 4.5, 24.6, 11.6), E(7, 25, 2.2, 2.2)] },
+      { m: "steel", s: [P(18.5, 24.5, 21.5, 19.3, 27.5, 19.3, 30.5, 24.5, 27.5, 29.7, 21.5, 29.7)], cut: [E(24.5, 24.5, 2.5, 2.5)] },
+    ],
+    // Flight: a biplane
+    biplane: [
+      { m: "d_canvas", s: [P(2, 7, 6, 7, 9, 13, 3, 15)] },
+      { m: "d_canvas", s: [P(3, 13, 9, 12, 26, 11, 28, 12, 28, 19, 26, 20, 9, 18, 3, 16)] },
+      { flat: "#262626", o: false, s: [L(18, 21, 20, 25, 2), L(23, 21, 20, 25, 2)] },
+      { m: "d_tyre", s: [E(20, 26, 3, 3)] },
+      { m: "iron", s: [E(20, 26, 1, 1)] },
+      { m: "wax", s: [R(11, 18, 15, 3)] },
+      { flat: "#4e2f12", o: false, s: [R(14, 9, 2, 9), R(23, 9, 2, 9)] },
+      { m: "wax", s: [R(10, 6, 18, 3)] },
+      { m: "dwood", s: [R(29, 9, 2, 14)] },
+      { m: "iron", s: [R(28, 14, 2, 4)] },
+    ],
+    // Amphibious Warfare: a landing craft with its ramp down on a beach
+    landing: [
+      { flat: "#262626", o: false, s: [R(7, 3, 1, 6)] },
+      { m: "d_olive", s: [R(5, 8, 6, 5)] },
+      { flat: "#262626", o: false, s: [R(6, 10, 4, 1)] },
+      { m: "d_olive", s: [P(2, 13, 22, 13, 22, 23, 9, 23)] },
+      { flat: "#565c2a", o: false, s: [R(5, 16, 16, 1)] },
+      { m: "d_sand", s: [P(13, 29, 30, 20, 30, 29)] },
+      { m: "sea", s: [P(2, 22, 30, 22, 30, 29, 2, 29)], cut: [P(13, 29, 30, 20, 30, 29)] },
+      { m: "d_olive", s: [L(23, 14, 28, 22, 3)] },
+      { flat: "#a8ccf0", o: false, s: [waves(25, 3, 12)] },
+    ],
+    // Mass Production: boxes on an assembly-line belt
+    conveyor: [
+      { m: "iron", s: [R(6, 24, 2, 6), R(24, 24, 2, 6)] },
+      { m: "iron", s: [R(4, 18, 24, 7), E(4.5, 21.5, 3.5, 3.5), E(27.5, 21.5, 3.5, 3.5)] },
+      { flat: "#cccccc", o: false, s: [E(5, 21.5, 1.5, 1.5), E(11.5, 21.5, 1.5, 1.5), E(18.5, 21.5, 1.5, 1.5), E(26, 21.5, 1.5, 1.5)] },
+      { m: "d_card", s: [R(3, 9, 8, 8)] },
+      { m: "d_card", s: [R(12, 9, 8, 8)] },
+      { m: "d_card", s: [R(21, 9, 8, 8)] },
+      { flat: "#8e6a34", o: false, s: [R(6, 9, 2, 3), R(15, 9, 2, 3), R(24, 9, 2, 3)] },
+    ],
+    // Electronics: a glowing vacuum tube
+    tube: [
+      { m: "glass", s: [R(9, 7, 14, 17), E(16, 7.5, 7, 5), R(15, 1, 2, 3)] },
+      { flat: "#ffcc33", o: false, s: [R(12, 9, 8, 12)] },
+      { flat: "#e8841c", o: false, s: [R(13, 10, 6, 10)] },
+      { flat: "#888888", o: false, s: [R(12, 9, 1, 12), R(19, 9, 1, 12), R(15, 10, 2, 10)] },
+      { m: "d_bake", s: [R(8, 23, 16, 5)] },
+      { m: "steel", s: [R(10, 28, 2, 3), R(14, 28, 2, 3), R(18, 28, 2, 3), R(22, 28, 2, 3)] },
+    ],
+    // Advanced Flight: a jet fighter seen from above, climbing to the right
+    jet: [
+      { m: "d_alu", s: [d_rot(15, 17, Math.PI / 4, 0, 6, 7, 10.5, 7, 14, 0, 11, -7, 14, -7, 10.5)] },
+      { m: "d_alu", s: [d_rot(15, 17, Math.PI / 4, 0, -7, 14, 2.5, 14, 7.5, 0, 4, -14, 7.5, -14, 2.5)] },
+      { m: "d_alu", s: [d_rot(15, 17, Math.PI / 4, 0, -15.5, 3, -9, 3, 11, 2, 14, -2, 14, -3, 11, -3, -9)] },
+      { m: "glass", s: [d_rot(15, 17, Math.PI / 4, 0, -11, 1.8, -8, 1.8, -4, -1.8, -4, -1.8, -8)] },
+    ],
+    // Motorized Transport: a motor car
+    car: [
+      { m: "d_paint", s: [P(6, 8, 9, 5, 17, 5, 20, 8, 22, 12, 5, 12)] },
+      { m: "glass", s: [P(10, 7, 13, 7, 13, 11, 7, 11, 8, 9), P(15, 7, 17, 7, 20, 11, 15, 11)] },
+      { m: "d_paint", s: [P(2, 13, 5, 12, 22, 12, 29, 13, 30, 15, 30, 22, 2, 22)] },
+      { flat: "#1a3f80", o: false, s: [R(14, 14, 1, 7), R(16, 15, 2, 1)] },
+      { m: "d_tyre", s: [E(8, 23, 4.5, 4.5)] },
+      { m: "d_tyre", s: [E(24, 23, 4.5, 4.5)] },
+      { m: "steel", s: [E(8, 23, 1.8, 1.8), E(24, 23, 1.8, 1.8)] },
+      { m: "gold", s: [R(28, 15, 2, 2)] },
+    ],
+    // Radio: a wooden valve radio set
+    radio: [
+      { m: "wood", s: [R(3, 9, 26, 19), R(5, 7, 22, 2)] },
+      { m: "d_sand", s: [E(11, 18, 6, 6)] },
+      { flat: "#74481f", o: false, s: [R(8, 12, 2, 12), R(12, 12, 2, 12)] },
+      { m: "cloth", s: [R(19, 11, 7, 6)] },
+      { flat: "#262626", o: false, s: [R(20, 12, 1, 1), R(22, 12, 1, 1), R(24, 12, 1, 1)] },
+      { flat: "#c43232", o: false, s: [R(22, 13, 1, 4)] },
+      { m: "dwood", s: [E(20, 23, 2, 2), E(25, 23, 2, 2)] },
+    ],
+    // Recycling: a bin of cans and bottles
+    bin: [
+      { m: "d_bottle", s: [R(10, 2, 3, 5), R(8, 7, 7, 8)] },
+      { m: "wax", s: [d_rot(20, 9, 0.3, -3, -4, 3, -4, 3, 5, -3, 5)] },
+      { flat: "#cccccc", o: false, s: [d_rot(20, 9, 0.3, -3, -4, 3, -4, 3, -2.8, -3, -2.8)] },
+      { m: "d_bin", s: [P(7, 14, 25, 14, 23, 30, 9, 30)] },
+      { m: "d_bin", s: [R(5, 12, 22, 3)] },
+      { flat: "#1c5a8a", o: false, s: [R(11, 17, 2, 11), R(15, 17, 2, 11), R(19, 17, 2, 11)] },
+    ],
+    // Rocketry: a rocket on its flame
+    rocket: [
+      { m: "flame", s: [P(13, 25, 19, 25, 18, 28, 16, 31, 14, 28)] },
+      { m: "wax", s: [P(12, 17, 7, 24, 7, 27, 12, 24)] },
+      { m: "wax", s: [P(20, 17, 25, 24, 25, 27, 20, 24)] },
+      { m: "steel", s: [R(12, 9, 8, 15)] },
+      { m: "iron", s: [R(13, 24, 6, 2)] },
+      { m: "wax", s: [P(16, 1, 18, 3, 20, 7, 20, 9, 12, 9, 12, 7, 14, 3)] },
+      { m: "glass", s: [E(16, 14, 2, 2)] },
+      { m: "wax", s: [R(15, 18, 2, 6)] },
+    ],
+    // Fission: a nucleus splitting in two
+    nucleus: [
+      { m: "wax", s: [E(7, 7, 4, 4)] },
+      { m: "cover", s: [E(13, 6, 4, 4)] },
+      { m: "cover", s: [E(6, 13, 4, 4)] },
+      { m: "wax", s: [E(12, 12, 4, 4)] },
+      { m: "cover", s: [E(20, 20, 4, 4)] },
+      { m: "wax", s: [E(26, 19, 4, 4)] },
+      { m: "wax", s: [E(19, 26, 4, 4)] },
+      { m: "cover", s: [E(25, 25, 4, 4)] },
+      { m: "flame", s: [P(16, 9.5, 18, 14, 22.5, 12, 19.5, 16.5, 22.5, 21, 17.5, 19.5, 15, 24, 13.5, 18.5, 8, 20, 12, 16, 9.5, 10.5, 14, 13.5)] },
+      { m: "cover", s: [E(26, 6, 2.5, 2.5), E(6, 26, 2.5, 2.5)] },
+    ],
+    // Computers: a one-piece desktop computer with its keyboard
+    computer: [
+      { m: "d_beige", s: [R(7, 2, 18, 22)] },
+      { m: "d_screen", s: [R(9, 4, 14, 11)] },
+      { flat: "#7ce08a", o: false, s: [R(11, 6, 6, 1), R(11, 8, 9, 1), R(11, 10, 4, 1), R(11, 12, 2, 1)] },
+      { flat: "#262626", o: false, s: [R(15, 18, 7, 1)] },
+      { m: "d_beige", s: [P(4, 25, 28, 25, 30, 30, 2, 30)] },
+      { flat: "#b0a684", o: false, s: [R(6, 27, 2, 1), R(10, 27, 2, 1), R(14, 27, 2, 1), R(18, 27, 2, 1), R(22, 27, 2, 1), R(9, 29, 14, 1)] },
+    ],
+    // Ecology: a young tree growing from a mound of soil
+    sapling: [
+      { m: "e_soil", s: [E(16, 30, 13, 7)], cut: [R(0, 30, 32, 2)] },
+      { m: "wood", s: [L(16, 25, 16, 6, 2)] },
+      { m: "leaf", s: [e_leaf(15, 20, 5, 15, 7), e_leaf(17, 17, 27, 12, 7)] },
+      { m: "leaf", s: [e_leaf(15, 11, 7, 6, 6), e_leaf(17, 9, 25, 4, 6), e_leaf(16, 8, 16, 1, 6)] },
+    ],
+    // Space Flight: a spacesuit, its helmet's gold visor down
+    spacesuit: [
+      { m: "cloth", s: [P(3, 31, 3, 27, 7, 24, 12, 22.5, 20, 22.5, 25, 24, 29, 27, 29, 31)] },
+      { m: "iron", s: [R(13, 25, 6, 4)] },
+      { flat: "#ec6a6a", o: false, s: [R(14, 26, 2, 1)] },
+      { flat: "#a8ccf0", o: false, s: [R(17, 26, 1, 1)] },
+      { m: "iron", s: [R(9, 20, 14, 3)] },
+      { m: "cloth", s: [E(16, 11.5, 10.5, 10.5)] },
+      { m: "iron", s: [R(3, 9, 3, 6), R(26, 9, 3, 6)] },
+      { m: "gold", s: [E(16, 12, 7.5, 6.5)] },
+      { flat: "#a2761c", o: false, s: [P(9, 14, 23, 14, 22, 16, 10, 16)] },
+      { flat: "#ffffff", o: false, s: [L(11, 10, 14, 8, 2)] },
+    ],
+    // Nuclear Power: a cooling tower with its plume of steam
+    cooling: [
+      { m: "stone", s: [E(16, 15, 8, 2), P(24, 15, 22.8, 16.5, 21.8, 18, 21.2, 19.5, 21.1, 21, 21.6, 22.5, 22.6, 24.2, 24.2, 26, 26.4, 28, 29, 30, 3, 30, 5.6, 28, 7.8, 26, 9.4, 24.2, 10.4, 22.5, 10.9, 21, 10.8, 19.5, 10.2, 18, 9.2, 16.5, 8, 15)] },
+      { flat: "#8b867b", o: false, s: [P(20.2, 16.5, 19.2, 18, 18.6, 19.5, 18.5, 21, 19, 22.5, 20, 24.2, 21.6, 26, 23.8, 28, 25.4, 28, 23.2, 26, 21.6, 24.2, 20.6, 22.5, 20.1, 21, 20.2, 19.5, 20.8, 18, 21.8, 16.5)] },
+      { flat: "#4a4740", o: false, s: [E(16, 15, 6.5, 1)] },
+      { m: "e_steam", s: [E(26.5, 5.5, 3.5, 2.5)] },
+      { m: "e_steam", s: [E(21.5, 6.5, 4.5, 3.5)] },
+      { m: "e_steam", s: [E(15.5, 8.5, 4.5, 3.5)] },
+    ],
+    // Miniaturization: a microchip on its legs
+    chip: [
+      { m: "steel", s: [R(4, 9, 24, 2), R(4, 13, 24, 2), R(4, 17, 24, 2), R(4, 21, 24, 2), R(9, 4, 2, 24), R(13, 4, 2, 24), R(17, 4, 2, 24), R(21, 4, 2, 24)] },
+      { m: "e_chip", s: [R(8, 8, 16, 16)] },
+      { flat: "#363636", o: false, s: [E(11.5, 11.5, 1.6, 1.6)] },
+    ],
+    // Synthetic Fibers: a spool of thread with a needle in it
+    spool: [
+      { m: "wood", s: [E(16, 26, 11, 4)] },
+      { m: "e_nylon", s: [R(8, 8, 16, 18)] },
+      { flat: "#9c1c68", o: false, s: [L(9, 12, 23, 10, 1), L(9, 16, 23, 14, 1), L(9, 20, 23, 18, 1), L(9, 24, 23, 22, 1)] },
+      { m: "wood", s: [E(16, 7, 11, 4)] },
+      { flat: "#4e2f12", o: false, s: [E(16, 7, 3, 1.4)] },
+      { m: "steel", s: [L(20, 30, 29, 13, 2)] },
+    ],
+    // The Laser: a laser on its stand, firing its beam
+    laser: [
+      { m: "iron", s: [R(3, 25, 13, 3)] },
+      { m: "iron", s: [R(5, 21, 3, 4), R(11, 21, 3, 4)] },
+      { m: "e_laser", s: [R(2, 13, 13, 7)] },
+      { flat: "#56627a", o: false, s: [R(4, 16, 9, 1)] },
+      { m: "iron", s: [R(15, 12, 2, 9)] },
+      { flat: "#ff9a9a", o: false, s: [R(18, 13, 13, 5), R(17, 12, 3, 7), X("18,11 18,19")] },
+      { flat: "#ff2020", o: false, s: [R(17, 14, 14, 3)] },
+      { flat: "#ffe8e8", o: false, s: [R(17, 15, 14, 1), X("18,13 18,17 19,14 19,16 18,12 18,18")] },
+    ],
+    // Genetics: a double helix
+    dna: e_helix(16, 2, 29, 8, 18, 3, "sea", "wax", "#dcae3c"),
+    // Superconductor: a magnet floating over a frosted disc
+    maglev: [
+      { m: "e_chip", s: [E(16, 27, 13, 3.5), R(3, 24, 27, 3)] },
+      { m: "e_ice", s: [E(16, 24, 13, 3.5)] },
+      { flat: "#a6cce8", o: false, s: [X("8,24 11,23 14,25 17,23 20,24 23,25 25,23 12,26 21,26")] },
+      { m: "wax", s: [P(5, 9, 16, 9, 16, 15, 5, 15), P(5, 9, 8, 6, 19, 6, 16, 9)] },
+      { m: "sea", s: [P(16, 9, 25, 9, 25, 15, 16, 15), P(16, 9, 19, 6, 28, 6, 25, 9), P(25, 9, 28, 6, 28, 12, 25, 15)] },
+    ],
+    // Satellites: a satellite with its solar panels
+    satellite: [
+      { m: "iron", s: [R(6, 15, 20, 2)] },
+      { m: "e_panel", s: [R(1, 11, 9, 11)] },
+      { m: "e_panel", s: [R(22, 11, 9, 11)] },
+      { flat: "#1e3c84", o: false, s: [R(1, 16, 9, 1), R(5, 11, 1, 11), R(22, 16, 9, 1), R(26, 11, 1, 11)] },
+      { m: "steel", s: [R(16, 3, 1, 6)] },
+      { m: "gold", s: [R(11, 9, 11, 15)] },
+      { flat: "#a2761c", o: false, s: [R(12, 16, 9, 1), X("13,12 14,13 18,11 19,12 16,13 13,19 14,20 18,21 19,19 16,21")] },
+    ],
+    // Stealth: a flying-wing stealth aircraft seen from above
+    stealth: [
+      { m: "e_stealth", s: [P(15, 8, 17, 8, 30, 20, 30, 21, 24, 25, 20, 21, 16, 25, 12, 21, 8, 25, 2, 21, 2, 20)] },
+      { flat: "#7c808a", o: false, s: [P(16, 9, 19, 13, 19, 21, 16, 24, 13, 21, 13, 13)] },
+      { flat: "#2a2c32", o: false, s: [R(14, 12, 4, 1), X("13,16 19,16 12,17 20,17")] },
+      { flat: "#c8d8ea", o: false, s: [X("15,11 16,11")] },
+    ],
+    // Smart Weapons: a guided missile
+    missile: [
+      { m: "flame", s: [P(4, 15.5, 1, 17.5, 4, 19.5)] },
+      { m: "iron", s: [P(5, 15, 7, 8, 10, 8, 12, 15), P(5, 20, 7, 27, 10, 27, 12, 20)] },
+      { m: "steel", s: [R(4, 15, 20, 5), P(23, 15, 27, 15.5, 30, 17.5, 27, 19.5, 23, 20)] },
+      { m: "iron", s: [P(18, 15, 19, 12, 21, 12, 21, 15), P(18, 20, 19, 23, 21, 23, 21, 20)] },
+      { flat: "#888888", o: false, s: [P(6, 16, 11, 16, 13, 18, 6, 18)] },
+      { flat: "#33302c", o: false, s: [P(26, 15.8, 27, 15.8, 30, 17.5, 27, 19.2, 26, 19.2)] },
+      { flat: "#9ab4d0", o: false, s: [X("27,16 28,17")] },
+    ],
+    // Robotics: an industrial robot arm with its gripper
+    robotarm: [
+      { m: "iron", s: [R(3, 27, 17, 3)] },
+      { m: "e_robot", s: [R(6, 22, 11, 5)] },
+      { m: "e_robot", s: [L(11.5, 22, 14, 9, 5)] },
+      { m: "e_robot", s: [L(14, 9, 25, 14, 4)] },
+      { m: "iron", s: [E(14, 9, 3, 3)] },
+      { m: "iron", s: [E(11.5, 22, 2.5, 2.5)] },
+      { m: "iron", s: [R(23, 15, 5, 4)] },
+      { m: "steel", s: [P(22, 19, 25, 19, 25, 23, 26, 26, 24, 27, 22, 23), P(26, 19, 29, 19, 29, 23, 27, 27, 25, 26, 26, 23)] },
+    ],
+    // Integrated Defense: a radar dish on its mount
+    radar: [
+      { m: "iron", s: [R(13, 26, 17, 4)] },
+      { m: "iron", s: [L(17, 17, 21, 26, 4)] },
+      { m: "steel", s: [e_rotE(14, 14, 13, 7, -45)] },
+      { m: "e_dish", s: [e_rotE(12.5, 12.5, 13, 4.5, -45)] },
+      { flat: "#c4cad0", o: false, s: [e_rotE(13.5, 13.5, 9, 2.6, -45)] },
+      { flat: "#555555", o: false, s: [L(13, 13, 7, 7, 2)] },
+      { m: "iron", s: [E(6.5, 6.5, 2, 2)] },
+    ],
   };
 
   const out = {}, maps = {};
@@ -863,14 +1657,19 @@ const TOOL_HINT = {
 };
 
 // ---- icons: 32-grid pixel art, at 32 on a tile and at 16 in the lists ----
-const ICON_NAMES = {
-  bulb: "Idea", pot: "Amphora", horse: "Horse", pick: "Pick", boat: "Boat", scroll: "Scroll", bow: "Bow",
-  bricks: "Bricks", anvil: "Anvil", lamp: "Oil Lamp", coin: "Coin", dividers: "Dividers",
-  horseshoe: "Horseshoe", sword: "Sword", lens: "Magnifier", bell: "Bell", arch: "Arch", seal: "Seal",
-  gear: "Gear", book: "Book", flywheel: "Flywheel", chest: "Strongbox", press: "Press", helm: "Ship’s Wheel",
-  wheat: "Wheat", wheel: "Wheel", tower: "Tower", bolt: "Lightning", flask: "Flask",
-};
-const ICON_KEYS = Object.keys(ICON_NAMES).filter(k => window.TT_ICONS.svg[k]);
+// The icons in the eras of Civilization III's 82 techs (the reference Livid
+// gave; civfanatics.com/civ3/infocenter), each with its name and the tech it
+// stands for. The Icon pop-up draws the groups with a line between them.
+const ICON_GROUPS = [
+  [["bulb", "Idea", ""]],
+  [["pot", "Amphora", "Pottery"], ["anvil", "Anvil", "Bronze Working"], ["bricks", "Bricks", "Masonry"], ["tablet", "Wax Tablet", "Alphabet"], ["wheel", "Wheel", "The Wheel"], ["shield", "Round Shield", "Warrior Code"], ["dolmen", "Dolmen", "Ceremonial Burial"], ["sword", "Sword", "Iron Working"], ["dividers", "Dividers", "Mathematics"], ["scroll", "Scroll", "Writing"], ["crystal", "Crystal Ball", "Mysticism"], ["lamp", "Oil Lamp", "Philosophy"], ["scales", "Scales", "Code of Laws"], ["book", "Book", "Literature"], ["map", "Map", "Map Making"], ["horseshoe", "Horseshoe", "Horseback Riding"], ["temple", "Temple", "Polytheism"], ["arch", "Arch", "Construction"], ["coin", "Coin", "Currency"], ["laurel", "Laurel Wreath", "The Republic"], ["crown", "Crown", "Monarchy"], ["horse", "Horse", "Animal Husbandry"], ["pick", "Pick", "Mining"], ["boat", "Boat", "Sailing"], ["bow", "Bow", "Archery"], ["wheat", "Wheat", "Agriculture"]],
+  [["cathedral", "Cathedral", "Monotheism"], ["tower", "Tower", "Feudalism"], ["gear", "Gear", "Engineering"], ["bell", "Bell", "Theology"], ["helmet", "Great Helm", "Chivalry"], ["clock", "Clock", "Invention"], ["press", "Press", "Printing Press"], ["mortarboard", "Mortarboard", "Education"], ["lute", "Lute", "Music Theory"], ["keg", "Powder Keg", "Gunpowder"], ["chest", "Strongbox", "Banking"], ["telescope", "Telescope", "Astronomy"], ["flask", "Flask", "Chemistry"], ["ballot", "Ballot Box", "Democracy"], ["moneybag", "Money Bag", "Economics"], ["helm", "Ship’s Wheel", "Navigation"], ["prism", "Prism", "Physics"], ["cannon", "Cannon", "Metallurgy"], ["palette", "Palette", "Free Artistry"], ["apple", "Apple", "Theory of Gravity"], ["compass", "Compass", "Magnetism"], ["medal", "Medal", "Military Tradition"], ["lens", "Magnifier", "Optics"], ["seal", "Seal", "Civil Service"], ["flywheel", "Flywheel", "Machinery"]],
+  [["flag", "Flag", "Nationalism"], ["locomotive", "Locomotive", "Steam Power"], ["pestle", "Mortar and Pestle", "Medicine"], ["factory", "Factory", "Industrialization"], ["bolt", "Lightning", "Electricity"], ["faucet", "Faucet", "Sanitation"], ["tractor", "Tractor", "Communism"], ["spy", "Spy", "Espionage"], ["briefcase", "Briefcase", "The Corporation"], ["microscope", "Microscope", "Scientific Method"], ["derrick", "Oil Derrick", "Refining"], ["girder", "Girder", "Steel"], ["atom", "Atom", "Atomic Theory"], ["piston", "Piston", "Combustion"], ["wrench", "Wrench", "Replaceable Parts"], ["biplane", "Biplane", "Flight"], ["landing", "Landing Craft", "Amphibious Warfare"], ["conveyor", "Conveyor", "Mass Production"], ["tube", "Vacuum Tube", "Electronics"], ["jet", "Jet", "Advanced Flight"], ["car", "Motor Car", "Motorized Transport"], ["radio", "Radio Set", "Radio"]],
+  [["bin", "Recycling Bin", "Recycling"], ["rocket", "Rocket", "Rocketry"], ["nucleus", "Split Nucleus", "Fission"], ["computer", "Computer", "Computers"], ["sapling", "Sapling", "Ecology"], ["spacesuit", "Spacesuit", "Space Flight"], ["cooling", "Cooling Tower", "Nuclear Power"], ["chip", "Microchip", "Miniaturization"], ["spool", "Spool", "Synthetic Fibers"], ["laser", "Laser", "The Laser"], ["dna", "Double Helix", "Genetics"], ["maglev", "Floating Magnet", "Superconductor"], ["satellite", "Satellite", "Satellites"], ["stealth", "Stealth Aircraft", "Stealth"], ["missile", "Missile", "Smart Weapons"], ["robotarm", "Robot Arm", "Robotics"], ["radar", "Radar Dish", "Integrated Defense"]],
+];
+const ICON_NAMES = {}, ICON_TECH = {};
+for (const g of ICON_GROUPS) for (const [k, n, t] of g) { ICON_NAMES[k] = n; ICON_TECH[k] = t; }
+const ICON_KEYS = ICON_GROUPS.flat().map(x => x[0]).filter(k => window.TT_ICONS.svg[k]);
 function iconSvg(key, size) {
   const s = window.TT_ICONS.svg[key] || window.TT_ICONS.svg.bulb;
   return size === 32 ? s : s.replace('width="32" height="32"', `width="${size}" height="${size}"`);
@@ -1971,18 +2770,25 @@ platinumMenu(iconMenu, {
   button: $("#i-icon"), anchor: $("#i-icon-wrap"),
   fill() {
     const n = sel && byId(sel);
-    iconMenu.replaceChildren(...ICON_KEYS.map(k => {
-      const r = el("div", "dd-item");
-      r.setAttribute("role", "option");
-      r.dataset.icon = k;
-      r.setAttribute("aria-selected", n && n.icon === k ? "true" : "false");
-      r.innerHTML = platinumMenu.check + `<span class="dd-ico">${iconSvg(k, 16)}</span>`;
-      r.querySelector(".dd-chk").hidden = !(n && n.icon === k);
-      r.append(ICON_NAMES[k]);
-      return r;
-    }));
+    const rows = [];
+    ICON_GROUPS.forEach((g, i) => {
+      if (i) rows.push(platinumMenu.row("-"));
+      for (const [k, name, tech] of g) {
+        if (!window.TT_ICONS.svg[k]) continue;
+        const r = el("div", "dd-item");
+        r.setAttribute("role", "option");
+        r.dataset.icon = k;
+        r.setAttribute("aria-selected", n && n.icon === k ? "true" : "false");
+        r.innerHTML = platinumMenu.check + `<span class="dd-ico">${iconSvg(k, 16)}</span>`;
+        r.querySelector(".dd-chk").hidden = !(n && n.icon === k);
+        r.append(name);
+        if (tech) { const t = el("span", "tk"); t.textContent = tech; r.append(t); }
+        rows.push(r);
+      }
+    });
+    iconMenu.replaceChildren(...rows);
   },
-  current: () => [...iconMenu.children].find(r => r.getAttribute("aria-selected") === "true"),
+  current: () => [...iconMenu.querySelectorAll(".dd-item")].find(r => r.getAttribute("aria-selected") === "true"),
   pick(row) {
     const n = sel && byId(sel);
     if (n && n.icon !== row.dataset.icon) change(() => { n.icon = row.dataset.icon; });

@@ -733,7 +733,13 @@ days.
   (`eraAt`). The icons
   are 32-grid pixel art rasterised from shapes at load (`TT_ICONS`, mockup
   A's `icons.js` folded in, keys named for what they show), drawn at 16 in
-  the lists. Every colour is in the sheet (lines are bordered boxes, the
+  the lists. There are 91: the first 29, and 62 more drawn by five agents so
+  that each of Civilization III's 82 techs has one (the list from
+  civfanatics.com/civ3/infocenter). `ICON_GROUPS` keeps them in those eras,
+  each `[key, name, tech]`, and the Icon pop-up draws the groups with a line
+  between them and the tech dimmed after the name. A new icon is drawn and
+  checked with the kit in `/www/exe-creative/tech-trees-icons` (`BRIEF.md`,
+  `sheet.js`, `merge.py`). Every colour is in the sheet (lines are bordered boxes, the
   Navigator is boxes), so the daemon's night needs nothing of the app.
   `route()` is general: all links into one tech meet on a trunk in the
   gutter at its left and share one arrow; a run that would cross a tile
