@@ -142,16 +142,18 @@ button.tool:focus-visible::after { content: ""; position: absolute; inset: 2px; 
 #empty { position: absolute; left: 24px; top: 24px; color: #777; font-size: 11px; pointer-events: none; }
 
 /* a link: 1px rules, one box a run, and a 4 by 7 arrowhead at the tech
-   that needs it; the selected tech's links in the highlight */
-.ln { position: absolute; pointer-events: none; }
-.ln.h { height: 0; border-top: 1px solid var(--black); }
-.ln.v { width: 0; border-left: 1px solid var(--black); }
-.ln.on { border-color: var(--hl); }
+   that needs it; the selected tech's links in the highlight. Rules and
+   heads are ink, one colour said once (color, drawn with currentColor): an
+   outline stays black by night and would vanish on the paper's dark
+   ground, and a fill and a border of the same colour get two nights */
+.ln, .ah { position: absolute; pointer-events: none; color: var(--black); }
+.ln.on, .ah.on { color: var(--hl); }
+.ln.h { height: 0; border-top: 1px solid currentColor; }
+.ln.v { width: 0; border-left: 1px solid currentColor; }
 .ln.h.on { border-top-width: 2px; }
 .ln.v.on { border-left-width: 2px; }
-.ah { position: absolute; width: 4px; height: 7px; pointer-events: none; }
-.ah svg { fill: var(--black); }
-.ah.on svg { fill: var(--hl); }
+.ah { width: 4px; height: 7px; }
+.ah svg { fill: currentColor; }
 .ah .geo { display: none; }
 @media (min-resolution: 1.01dppx) and (max-resolution: 1.99dppx) {
   .ah .px { display: none; } .ah .geo { display: block; }
