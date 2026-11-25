@@ -1841,10 +1841,12 @@ function addTech(x, y, era, moves) {
 // columns stay together, and the eras' columns follow their techs.
 // Clicked between rows, the techs below the click move down instead.
 // The new tech and the moves are one step for Undo.
-const GAP_X = 36, GAP_Y = 24;
+// a placed tech keeps EDGE from the paper's left and top edges, as the
+// techs of a tree do
+const GAP_X = 36, GAP_Y = 24, EDGE = 24;
 function makeRoom(p) {
   const nodes = doc.nodes;
-  let x = Math.max(0, snap(p.x - TW / 2)), y = Math.max(0, snap(p.y - TH / 2));
+  let x = Math.max(EDGE, snap(p.x - TW / 2)), y = Math.max(EDGE, snap(p.y - TH / 2));
   // the tiles it would lie on decide: one at the click's height means a row
   const hit = nodes.filter(n => x < n.x + TW + 12 && x + TW + 12 > n.x && y < n.y + TH + 12 && y + TH + 12 > n.y);
   if (!hit.length) return { x, y, moves: [] };
