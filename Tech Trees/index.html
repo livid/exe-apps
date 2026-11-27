@@ -6,6 +6,7 @@
 <title>Tech Trees</title>
 <link rel="stylesheet" href="/platinum/tokens.css">
 <link rel="stylesheet" href="/platinum/controls.css">
+<link rel="stylesheet" href="/platinum/checkbox.css">
 <link rel="stylesheet" href="/platinum/scrollbar.css">
 <link rel="stylesheet" href="/platinum/popup.css">
 <link rel="stylesheet" href="/platinum/menu.css">
@@ -15,8 +16,8 @@
    picked its parts from four mockups (/www/exe-creative/tech-trees-mockups,
    hub thread fa32feaf): A's big tiles and tool column, B's Inspector, C's
    list of the techs by era, folding, and D's Navigator. The colours and
-   faces are /platinum/tokens.css; the button, field, scroll bar, pop-up,
-   menu and dialog are the shared blocks linked above. */
+   faces are /platinum/tokens.css; the button, field, checkbox, scroll
+   bar, pop-up, menu and dialog are the shared blocks linked above. */
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body { margin: 0; font: 12px/1.45 var(--font); color: var(--black); background: var(--g200);
@@ -170,6 +171,10 @@ button.tool:focus-visible::after { content: ""; position: absolute; inset: 2px; 
 .tech .cost { position: absolute; left: 0; right: 0; top: 54px; text-align: center;
   font-size: 10px; line-height: 12px; color: #555; white-space: nowrap; }
 .tech .cost svg { display: inline-block; vertical-align: -1px; margin-right: 3px; fill: #777; }
+/* a completed tech: a filled circle with a check mark before its name */
+.tech .nm .done { display: inline-block; vertical-align: -1px; --tick: #fff; }
+.tech .nm .done .o { fill: var(--green); }
+.tech .nm .done .k { fill: var(--tick); } /* white by night too: a variable keeps the day */
 /* the drop a dragged link would make: the desk's look for a drop target,
    the icon darkened and the name on the highlight, a 2px ring */
 .tech.drop .ico { filter: brightness(.55) saturate(1.3); }
@@ -237,6 +242,7 @@ body.insp-off #insp { display: none; }
 #insp .f label, #insp .f .lab { width: 36px; flex: none; text-align: right; }
 #insp .f input[type=text] { flex: 1; min-width: 0; width: 100%; }
 #i-cost { flex: none !important; width: 56px !important; }
+#insp .f label.check { width: auto; text-align: left; }
 /* Auto Pick: only on a node whose Ollama has clef-flash */
 #insp #i-autorow { display: none; }
 body.ai-on #insp #i-autorow { display: flex; }
@@ -391,6 +397,7 @@ body.mobile #status { padding-right: 8px; }
       <div class="f"><label for="i-cost">Cost:</label><input type="text" id="i-cost" data-autosave inputmode="numeric" autocomplete="off"></div>
       <div class="f"><span class="lab">Icon:</span><span class="popup pb" id="i-icon-wrap"><button type="button" id="i-icon" aria-label="Icon" aria-haspopup="listbox" aria-expanded="false"><span class="hico" id="i-icon-ico"></span><span class="nm" id="i-icon-name"></span></button><span class="well"><i><b></b></i></span></span></div>
       <div class="f" id="i-autorow"><span class="lab"></span><button class="ghost" id="i-autopick" title="clef-flash chooses a picture for this tech">Auto Pick</button></div>
+      <div class="f"><span class="lab"></span><label class="check"><input type="checkbox" id="i-done"> Completed</label></div>
       <div class="sep"></div>
       <div class="lh"><span>Needs</span><span class="c" id="needs-c"></span></div>
       <div class="listbox" id="needs"></div>
@@ -1632,17 +1639,20 @@ const FOLDER = `<svg width="32" height="32" viewBox="0 0 32 32" shape-rendering=
 const FOLDER16 = FOLDER.replace('width="32" height="32"', 'width="16" height="16"');
 
 // ---- pixel glyphs: rows of X, one path of 1px runs -----------------------
-function glyph(rows, cls) {
+function runs(rows, ch) {
   let d = "";
   rows.forEach((r, y) => {
     for (let x = 0; x < r.length; x++) {
-      if (r[x] !== "X") continue;
-      let e = x; while (r[e + 1] === "X") e++;
+      if (r[x] !== ch) continue;
+      let e = x; while (r[e + 1] === ch) e++;
       d += `M${x} ${y}h${e - x + 1}v1H${x}z`; x = e;
     }
   });
+  return d;
+}
+function glyph(rows, cls) {
   const w = Math.max(...rows.map(r => r.length)), h = rows.length;
-  return `<svg${cls ? ` class="${cls}"` : ""} width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges"><path d="${d}"/></svg>`;
+  return `<svg${cls ? ` class="${cls}"` : ""} width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges"><path d="${runs(rows, "X")}"/></svg>`;
 }
 const ART = {
   arrow: ["................", "....X...........", "....XX..........", "....XXX.........", "....XXXX........", "....XXXXX.......", "....XXXXXX......", "....XXXXXXX.....", "....XXXXXXXX....", "....XXXXX.......", "....XX.XX.......", "....X...XX......", "........XX......", ".........XX.....", ".........XX.....", "................"],
@@ -1664,6 +1674,9 @@ const ARROWHEAD = ["X...", "XX..", "XXX.", "XXXX", "XXX.", "XX..", "X..."];
 const FLASK = [".XXXXX.", "..X.X..", "..X.X..", ".X...X.", ".X...X.", "X.XXX.X", "XXXXXXX"];
 const AH_HTML = glyph(ARROWHEAD, "px") + '<svg class="geo" width="4" height="7" viewBox="0 0 4 7"><path d="M0 0L4 3.5 0 7z"/></svg>';
 const FLASK_SVG = glyph(FLASK);
+// a completed tech's mark: the circle X, the check mark o (white on it)
+const DONE = ["...XXXXX...", "..XXXXXXX..", ".XXXXXXXXX.", "XXXXXXXXooX", "XXXXXXXooXX", "XXooXXooXXX", "XXXooooXXXX", "XXXXooXXXXX", ".XXXXXXXXX.", "..XXXXXXX..", "...XXXXX..."];
+const DONE_SVG = `<svg class="done" width="11" height="11" viewBox="0 0 11 11" shape-rendering="crispEdges" aria-label="Completed"><path class="o" d="${runs(DONE, "X")}"/><path class="k" d="${runs(DONE, "o")}"/></svg>`;
 const TOOLS = [["arrow", "Arrow", "V"], ["tech", "Tech", "T"], ["link", "Link", "L"], ["hand", "Hand", "H"], ["eraser", "Eraser", "E"]];
 const TOOL_HINT = {
   arrow: "",
@@ -1745,9 +1758,9 @@ function normalize(d) {
     const cost = Math.max(0, Math.round(Number(n.cost) || 0));
     const x = Number.isFinite(+n.x) ? Math.max(0, snap(+n.x)) : null;
     const y = Number.isFinite(+n.y) ? Math.max(0, snap(+n.y)) : null;
-    const { id: _a, name: _b, era: _c, cost: _d, icon: _e, x: _f, y: _g, ...rest } = n;
+    const { id: _a, name: _b, era: _c, cost: _d, icon: _e, x: _f, y: _g, completed: _h, ...rest } = n;
     nodes.push({ id, name: String(n.name == null ? "Tech " + (i + 1) : n.name), era, cost,
-      icon: typeof n.icon === "string" ? n.icon : "bulb", x, y, ...rest });
+      icon: typeof n.icon === "string" ? n.icon : "bulb", x, y, ...(n.completed === true ? { completed: true } : {}), ...rest });
   });
   if (!eras.length) eras.push({ id: "era1", name: "Era I" });
   nodes.forEach(n => { if (!n.era) n.era = eras[0].id; });
@@ -2158,7 +2171,7 @@ function drawPaper() {
     const t = el("div", "tech" + (n.id === sel ? " sel" : ""), { left: n.x, top: n.y });
     t.dataset.id = n.id;
     t.innerHTML = iconSvg(n.icon, 32).replace("<svg", '<svg class="ico"') +
-      `<div class="nm"><span></span></div><div class="cost">${FLASK_SVG}${n.cost}</div>`;
+      `<div class="nm">${n.completed ? DONE_SVG : ""}<span></span></div><div class="cost">${FLASK_SVG}${n.cost}</div>`;
     t.querySelector(".nm span").textContent = n.name;
     return t;
   });
@@ -2281,6 +2294,7 @@ function drawInsp() {
   $("#i-icon-ico").innerHTML = iconSvg(n.icon, 16);
   $("#i-icon-name").textContent = ICON_NAMES[n.icon] || n.icon;
   $("#i-autopick").disabled = !!ai.busy;
+  $("#i-done").checked = !!n.completed;
   const needs = doc.links.filter(l => l.to === n.id).map(l => byId(l.from)).filter(Boolean);
   const leads = doc.links.filter(l => l.from === n.id).map(l => byId(l.to)).filter(Boolean);
   const row = (m, dir) => {
@@ -2590,7 +2604,7 @@ document.addEventListener("keydown", e => {
     if (e.key === "Escape" && !veil.querySelector(".dlg").contains(e.target)) { const c = veil.querySelector('[id$="-cancel"]'); if (c) c.click(); }
     return;
   }
-  const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+  const typing = (e.target instanceof HTMLInputElement && e.target.type !== "checkbox") || e.target instanceof HTMLTextAreaElement;
   const mod = e.metaKey || e.ctrlKey;
   if (mod && !e.altKey && e.key.toLowerCase() === "s") { e.preventDefault(); save(); return; }
   if (typing) {
@@ -2806,7 +2820,7 @@ function duplicateTech(id) {
   const s = byId(id);
   if (!s) return;
   const [x, y] = freeSpot(s.x, s.y + TH + GAP_Y);
-  const { id: _i, name, x: _x, y: _y, ...rest } = s;
+  const { id: _i, name, x: _x, y: _y, completed: _c, ...rest } = s;
   const n = { ...rest, id: uid("t"), name: freeName(name + " Copy"), x, y };
   change(() => { doc.nodes.push(n); sel = n.id; selEra = null; });
   revealTech(n);
@@ -2938,6 +2952,12 @@ async function autoIcon(id, pick) {
   say(`${who} chose ${ICON_NAMES[best]} for ${now.name} (${Math.round(score * 100)}%). Undo takes it back.`);
 }
 $("#i-autopick").addEventListener("click", () => { if (sel) autoIcon(sel, true); });
+// Completed: kept as completed: true on the tech, and left out when not
+$("#i-done").addEventListener("change", e => {
+  const n = byId(sel), on = e.target.checked;
+  if (!n) return;
+  change(() => { if (on) n.completed = true; else delete n.completed; });
+});
 $("#i-cost").addEventListener("input", e => {
   const n = byId(e.target.dataset.id);
   if (!n) return;

@@ -716,10 +716,17 @@ days.
   MacDraw tool column, B's Inspector, C's Finder list by era (it folds, and
   each era folds), D's floating Navigator. A tree is a Workspace file,
   `Tech Trees/<name>.json`: `{format: "tech-tree/1", title, eras: [{id,
-  name}], nodes: [{id, name, era, cost, icon, x, y}], links: [{from, to}]}`,
-  a link saying that `to` needs `from`; `normalize()` takes any JSON with a
-  `nodes` list, fills what is missing, drops links to nothing and keeps
-  fields it does not know. Positions snap to the 12px dot grid. A tech
+  name}], nodes: [{id, name, era, cost, icon, x, y, completed?}], links:
+  [{from, to}]}`, a link saying that `to` needs `from`; `normalize()` takes
+  any JSON with a `nodes` list, fills what is missing, drops links to
+  nothing and keeps fields it does not know. `completed: true` is the
+  Inspector's Completed box (the shared `/platinum/checkbox.css`); it is
+  left out, never `false`, and `normalize()` keeps only `true`. A completed
+  tile has `DONE` before its name, an 11px `--green` circle with a white
+  check mark (white by night too, through its rule's own `--tick`).
+  Duplicate does not copy it. A checkbox with the keyboard is not typing,
+  so Undo, Delete and the tool keys still work from it. Test:
+  `exe-techtrees-completed-test.js`. Positions snap to the 12px dot grid. A tech
   placed where it does not fit makes room (`makeRoom`): if a tile it would
   lie on is at the click's height it is a row, so it goes after the tile on
   its left and every tech right of the click moves right by just enough for

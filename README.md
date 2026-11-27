@@ -96,7 +96,8 @@ each file lives in exe's `internal/peer/merge.go`.
   the links find their way round the tiles. A tool column (Arrow, Tech,
   Link, Hand, Eraser), a list of the techs by era that folds, an Inspector
   for a tech's name, era, cost, picture and links, and a Navigator that
-  floats over the paper. Right-click a tech, the paper or an era for what
+  floats over the paper. Tick Completed in the Inspector and the tech's
+  tile shows a green check mark before its name. Right-click a tech, the paper or an era for what
   can be done there. 91 pictures: one for each of Civilization III's 82
   techs, which the Icon pop-up names beside each picture, era by era. The
   eras are the list's folders: right-click one to rename it, add an era
