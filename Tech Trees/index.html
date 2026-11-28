@@ -1697,6 +1697,8 @@ let doc = null;
 let path = null;        // the Workspace file it was opened from or saved to
 let savedJSON = "";     // the tree as this window last read or wrote its file
 let diskText = null;    // the file's bytes then (null: not known, or no file)
+let diskTag = null;     // and the daemon's ETag for them, the revision a write builds on
+let writes = 0;         // this window's writes that went in, so a read older than one is dropped
 let sel = null;         // the selected tech's id
 let selEra = null;      // or the selected era's, in the list
 let tool = "arrow";
@@ -3123,7 +3125,7 @@ async function api(url, opts = {}) {
   if (TOKEN) opts.headers["Authorization"] = "Bearer " + TOKEN;
   opts.headers["X-Exe-Client"] = CLIENT;
   const r = await fetch(url, opts);
-  if (!r.ok && r.status !== 404) throw new Error("HTTP " + r.status);
+  if (!r.ok && r.status !== 404 && !(opts.allow || []).includes(r.status)) throw new Error("HTTP " + r.status);
   return r;
 }
 const encPath = p => p.split("/").map(encodeURIComponent).join("/");
@@ -3134,18 +3136,19 @@ async function readTree(p) {
   const text = await r.text();
   let d;
   try { d = JSON.parse(text); } catch (err) { throw new Error("the file is not JSON"); }
-  return { doc: normalize(d), text };
+  return { doc: normalize(d), text, tag: r.headers.get("ETag") };
 }
 // a tree read from a file replaces the one on screen; nothing changes when
 // the read fails
 async function openPath(p, view0) {
-  const { doc: d, text } = await readTree(p);
+  const { doc: d, text, tag } = await readTree(p);
   setDoc(d, p, view0);
-  diskText = text;
+  diskText = text; diskTag = tag;
 }
 function setDoc(d, p, view0) {
   doc = d; path = p;
   savedJSON = serialize(doc);
+  diskText = null; diskTag = null; // the caller says what the file holds
   undoStack.length = 0; redoStack.length = 0;
   lastEdit = { key: null, at: 0 };
   sel = view0 && view0.sel && byId(view0.sel) ? view0.sel : null;
@@ -3160,15 +3163,18 @@ function setDoc(d, p, view0) {
   drawNavView();
   keepDraft();
 }
-async function putTree(p, body, signal) {
-  await api(wsUrl(p), { method: "PUT", body, signal, headers: { "Content-Type": "application/json" } });
+// a write; cond holds If-Match or If-None-Match, and a refusal (412) comes
+// back as the answer instead of an error
+function putTree(p, body, cond) {
+  return api(wsUrl(p), { method: "PUT", body, allow: [412], headers: { "Content-Type": "application/json", ...(cond || {}) } });
 }
-// New and Save As…: the tree d into file p, under the file's name
+// New and Save As…: the tree d into file p, under the file's name (over
+// what is there: the dialog said Replace)
 async function writeTree(p, d) {
   d.title = fileStem(p);
   const body = serialize(d);
-  await putTree(p, body);
-  return body;
+  const r = await putTree(p, body);
+  return { body, tag: r.headers.get("ETag") };
 }
 // a name in the folder that no tree has yet: "World", "World 2", …
 async function freeFile(stem) {
@@ -3182,12 +3188,14 @@ async function freeFile(stem) {
 
 // ---- autosave ----------------------------------------------------------------------
 // Every change goes to the tree's Workspace file by itself, 0.8 s after the
-// last one, one write at a time; Control-S writes at once. Before it writes,
-// the window reads the file: if another window (another browser, a peer)
-// changed it since this one last saw it, the two trees are merged tech by
-// tech (merge3), so neither loses work. A tree with no file yet (the example)
-// gets one on its first change. Reading a file, following another window and
-// loading never write. The status line says Saving… or Saved.
+// last one, one write at a time; Control-S writes at once. A write names
+// the revision it builds on, and the daemon refuses it when another window
+// (another browser, a peer) wrote meanwhile: the window then reads the file,
+// merges the two trees tech by tech (merge3) and writes again, so neither
+// loses work (Codex's two check marks, hub thread fa32feaf). A tree with no
+// file yet (the example) gets one on its first change. Reading a file,
+// following another window and loading never write. The status line says
+// Saving… or Saved.
 const SAVE_DELAY = 800;
 let saveTimer = 0, saveP = null, saveAgain = false, saveCtl = null, retryTimer = 0;
 let pendingBody = null;  // the tree the timer will write
@@ -3223,36 +3231,57 @@ async function saveOnce() {
   if (drag) { pendingBody = null; autosave(); return true; } // after the drag
   clearTimeout(retryTimer); retryTimer = 0;
   drawStatus();
-  let p = path;
+  let p = path, said = false;
   const made = !p;
   try {
-    if (made) p = WS_DIR + "/" + await freeFile(docName());
-    // the file as it is now
-    const r = await api(wsUrl(p), { cache: "no-store" });
-    let text = null, remote = null;
-    if (r.status !== 404) {
-      text = await r.text();
-      if (made) throw new Error("the name was taken meanwhile");
-      if (text !== diskText) { try { remote = normalize(JSON.parse(text)); } catch (err) { remote = null; } }
-    }
-    if (p !== (path || p)) return true; // another tree was opened meanwhile
-    // changed elsewhere since this window last saw it: both trees in one
-    const base = savedJSON ? JSON.parse(savedJSON) : null;
-    if (remote && !(base && sameTree(remote, base))) {
-      doc = merge3(base, doc, remote);
-      undoStack.length = 0; redoStack.length = 0;
-      lastEdit = { key: null, at: 0 };
-      if (sel && !byId(sel)) sel = null;
-      if (selEra && !eraOf(selEra)) selEra = null;
-      say("A change made elsewhere is in the tree too.");
-    }
-    if (made) doc.title = fileStem(p);
-    const body = serialize(doc);
-    if (body !== text) {
+    // A write names the revision it builds on (If-Match: the ETag this
+    // window last saw), so the daemon refuses it (412) when another window
+    // wrote meanwhile; then the window reads the file, merges and writes
+    // again. Without a tag (a daemon from before 2026-11-28) it reads the
+    // file before each write instead, and two writes that land at once can
+    // still lose one. A new tree's file is written only where none is
+    // (If-None-Match: *); a refusal there means the name was taken.
+    let read = made || !diskTag;
+    for (let tries = 0; ; tries++) {
+      if (tries === 8) throw new Error("the file kept changing");
+      if (made) p = WS_DIR + "/" + await freeFile(docName());
+      let text = null, tag = null, there = !made;
+      if (read && !made) {
+        const r = await api(wsUrl(p), { cache: "no-store" });
+        if (p !== path) return true; // another tree was opened meanwhile
+        there = r.status !== 404;
+        if (there) {
+          text = await r.text(); tag = r.headers.get("ETag");
+          let remote = null;
+          if (text !== diskText) { try { remote = normalize(JSON.parse(text)); } catch (err) { remote = null; } }
+          const base = savedJSON ? JSON.parse(savedJSON) : null;
+          if (remote && !(base && sameTree(remote, base))) {
+            // changed elsewhere since this window last saw it: both trees in
+            // one, and the file as read is the base from now on
+            doc = merge3(base, doc, remote);
+            savedJSON = serialize(remote);
+            undoStack.length = 0; redoStack.length = 0;
+            lastEdit = { key: null, at: 0 };
+            if (sel && !byId(sel)) sel = null;
+            if (selEra && !eraOf(selEra)) selEra = null;
+            if (!said) { say("A change made elsewhere is in the tree too."); said = true; }
+          }
+          diskText = text; diskTag = tag;
+        } else { diskText = null; diskTag = null; }
+      }
+      if (made) doc.title = fileStem(p);
+      const body = serialize(doc);
+      if (body === text) { savedJSON = body; break; } // the file has it already
+      const cond = !there ? { "If-None-Match": "*" } : diskTag ? { "If-Match": diskTag } : {};
       saveCtl = new AbortController();
-      await putTree(p, body, saveCtl.signal);
+      const w = await api(wsUrl(p), { method: "PUT", body, signal: saveCtl.signal, allow: [412],
+        headers: { "Content-Type": "application/json", ...cond } });
+      saveCtl = null;
+      if (w.status === 412) { read = true; continue; }
+      diskText = body; diskTag = w.headers.get("ETag"); savedJSON = body; writes++;
+      break;
     }
-    diskText = body; savedJSON = body; pendingBody = null;
+    pendingBody = null;
     // a new tree's first file: the open tree everywhere
     if (made) { path = p; writeState(p); }
     note = "";
@@ -3275,24 +3304,28 @@ async function saveOnce() {
 async function remoteCheck() {
   if (!path || !doc) return;
   if (saveP || isDirty()) { checkAgain = true; return; }
-  const p = path;
+  const p = path, w0 = writes;
   let r, text;
   try {
     r = await api(wsUrl(p), { cache: "no-store" });
     if (r.status === 404) {
-      if (p === path && diskText !== null) { diskText = null; note = "The file was deleted elsewhere: a change writes it again"; drawStatus(); }
+      if (p === path && diskText !== null) { diskText = null; diskTag = null; note = "The file was deleted elsewhere: a change writes it again"; drawStatus(); }
       return;
     }
     text = await r.text();
   } catch (err) { return; }
-  if (p !== path || text === diskText) return;
+  // a write of this window's went in while the file was read: the read is
+  // older than it, and the write took in all that came before it
+  if (p !== path || writes !== w0) return;
+  const tag = r.headers.get("ETag");
+  if (text === diskText) { diskTag = tag; return; }
   let remote;
   try { remote = normalize(JSON.parse(text)); } catch (err) { return; }
   if (saveP || isDirty()) { checkAgain = true; return; }
-  diskText = text;
+  diskText = text; diskTag = tag;
   if (sameTree(remote, JSON.parse(savedJSON))) return;
   setDoc(remote, p, viewNow());
-  diskText = text;
+  diskText = text; diskTag = tag;
 }
 const viewNow = () => ({ sel, selEra, sx: view.scrollLeft, sy: view.scrollTop, folded: [...folded] });
 
@@ -3596,14 +3629,14 @@ async function fdlgOk() {
     if (fmode === "save") {
       // this tree under another name: the file it had keeps what was written there
       await savedFirst();
-      const d = JSON.parse(serialize(doc)), body = await writeTree(p, d);
-      doc.title = d.title; path = p; savedJSON = diskText = body; note = "";
+      const d = JSON.parse(serialize(doc)), { body, tag } = await writeTree(p, d);
+      doc.title = d.title; path = p; savedJSON = diskText = body; diskTag = tag; note = "";
       render(); keepDraft();
       writeState(p);
     } else if (fmode === "new") {
       await savedFirst();
-      const d = blankTree(), body = await writeTree(p, d);
-      setDoc(d, p); diskText = body;
+      const d = blankTree(), { body, tag } = await writeTree(p, d);
+      setDoc(d, p); diskText = body; diskTag = tag;
       writeState(p);
     } else await chooseTree(p);
     fbusy = false;
@@ -3664,21 +3697,40 @@ async function rescueDraft(d) {
   if (d.v === 1) { try { if (!localStorage.getItem(KEY + "draft.v1")) localStorage.setItem(KEY + "draft.v1", JSON.stringify(d)); } catch (err) {} }
   let local;
   try { local = normalize(d.doc); } catch (err) { return null; }
+  // a file of its own, where no file is (a name taken meanwhile: another)
+  const own = async stem => {
+    for (let i = 0; i < 4; i++) {
+      const p = WS_DIR + "/" + await freeFile(stem);
+      local.title = fileStem(p);
+      if ((await putTree(p, serialize(local), { "If-None-Match": "*" })).status !== 412) return p;
+    }
+    throw new Error("no free name");
+  };
   if (!d.path) {
-    const p = WS_DIR + "/" + await freeFile(local.title || "Untitled");
-    await writeTree(p, local);
+    const p = await own(local.title || "Untitled");
     return { path: p, note: `The tree not saved before is now “${fileStem(p)}”` };
   }
-  const r = await api(wsUrl(d.path), { cache: "no-store" });
-  if (r.status === 404) { await putTree(d.path, serialize(local)); return { path: d.path }; }
-  let remote = null, base = null;
-  try { remote = normalize(JSON.parse(await r.text())); } catch (err) { remote = null; }
-  if (remote && sameTree(remote, local)) return { path: d.path };
+  let base = null;
   try { base = d.saved ? JSON.parse(d.saved) : null; } catch (err) { base = null; }
-  if (remote && base && sameTree(remote, base)) { await putTree(d.path, serialize(local)); return { path: d.path }; }
-  if (d.v === 2 && remote) { await putTree(d.path, serialize(merge3(base, local, remote))); return { path: d.path }; }
-  const p = WS_DIR + "/" + await freeFile(fileStem(d.path) + " (not saved before)");
-  await writeTree(p, local);
+  // each write builds on the revision just read; refused, read again
+  for (let i = 0; i < 4; i++) {
+    const r = await api(wsUrl(d.path), { cache: "no-store" });
+    if (r.status === 404) {
+      if ((await putTree(d.path, serialize(local), { "If-None-Match": "*" })).status === 412) continue;
+      return { path: d.path };
+    }
+    const tag = r.headers.get("ETag"), cond = tag ? { "If-Match": tag } : {};
+    let remote = null;
+    try { remote = normalize(JSON.parse(await r.text())); } catch (err) { remote = null; }
+    if (remote && sameTree(remote, local)) return { path: d.path };
+    let body = null;
+    if (remote && base && sameTree(remote, base)) body = serialize(local);
+    else if (d.v === 2 && remote) body = serialize(merge3(base, local, remote));
+    if (body === null) break; // a v 1 copy and a file that moved on: a file of its own
+    if ((await putTree(d.path, body, cond)).status === 412) continue;
+    return { path: d.path };
+  }
+  const p = await own(fileStem(d.path) + " (not saved before)");
   return { path: d.path, note: `Changes not saved before are in “${fileStem(p)}”` };
 }
 // The page is going (the desk reloads it, the tab closes): what is not in
@@ -3688,7 +3740,10 @@ function flushOut() {
   keepDraft();
   if (!doc || !path || !isDirty()) return;
   if (saveCtl) saveCtl.abort();
+  // over the revision this window saw only: refused, the copy here goes in
+  // on the next load, merged
   const headers = { "Content-Type": "application/json", "X-Exe-Client": CLIENT };
+  if (diskTag) headers["If-Match"] = diskTag;
   if (TOKEN) headers.Authorization = "Bearer " + TOKEN;
   try { fetch(wsUrl(path), { method: "PUT", body: serialize(doc), headers, keepalive: true }).catch(() => {}); } catch (err) {}
 }

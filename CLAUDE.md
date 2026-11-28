@@ -228,6 +228,13 @@ the normalizer) so an edit made by your code never drops a newer one's.
 It was an iPad still running the Notes from before colours, woken by a
 turn-end push, that wrote every note back without its colour.
 
+A Workspace file that more than one window edits (Tech Trees' trees) is
+written conditionally: `GET /v1/workspace/<path>` carries an `ETag`, a PUT
+with `If-Match: <that tag>` goes in only over that revision, one with
+`If-None-Match: *` only where no file is, and a refusal is 412 with the
+current tag; the answer to a write carries the new one. Read, merge, write
+again. A PUT without either header writes as it always has.
+
 Reads never come out of the browser's cache: the daemon answers app data
 `Cache-Control: no-store` (since 2026-09-23), and an app can say
 `fetch(url, { cache: "no-store" })` as well. With only a Last-Modified,
@@ -776,17 +783,23 @@ days.
   2026-11-28: "should auto save and sync states across browsers"): `render()`
   calls `autosave()`, which writes 0.8 s after the content last changed,
   one write at a time (`saveNow`, `saveOnce`), never during a drag, and
-  retries after 10 s when the daemon does not answer. The Workspace PUT has
-  no seq or conditional check, so each write first reads the file: when it
-  is not what this window last saw (`diskText`, `savedJSON`), `merge3(base,
-  local, remote)` merges by id (eras and techs by `id`, links by from/to;
-  the side that changed an item since base wins, this window's when both
-  did; order from the side that moved things, with the other's additions
-  woven in) and the undo stack is cleared. Two writes landing in the same
-  few milliseconds can still lose one; that needs a conditional write in
-  the daemon. `workspace-changed` from another client and `data-resync`
-  reread the file (`remoteCheck`); a window with changes not yet written
-  leaves that to its write. A tree with no file (the example) gets one,
+  retries after 10 s when the daemon does not answer. Each write is
+  conditional on the revision this window last saw (`If-Match: diskTag`,
+  the daemon's ETag; `If-None-Match: *` for a new file): when the daemon
+  refuses it (412, another window wrote meanwhile), the window reads the
+  file, `merge3(base, local, remote)` merges by id (eras and techs by
+  `id`, links by from/to; the side that changed an item since base wins,
+  this window's when both did; order from the side that moved things, with
+  the other's additions woven in), the file as read becomes the base, the
+  undo stack is cleared, and it writes again at once (eight tries). Codex
+  found the race this closes (hub thread fa32feaf: two windows that read
+  one revision, Masonry and Construction marked, one mark lost); the sync
+  test holds both writes and releases them together. Against a daemon
+  without ETags (before exe 2026-11-28) it reads before each write instead,
+  and two writes landing at once can still lose one. `workspace-changed`
+  from another client and `data-resync` reread the file (`remoteCheck`;
+  a read that a write of this window's overtook is dropped, `writes`); a
+  window with changes not yet written leaves that to its write. A tree with no file (the example) gets one,
   under a free name (`freeFile`), on its first change. There is no Save:
   New asks for a name and writes an empty tree at once, Save As… writes a
   copy and goes on in it, Control-S writes now; a switch of tree waits for
