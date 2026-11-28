@@ -3380,17 +3380,21 @@ function writeState(p) {
   })();
   stateP.finally(() => { stateP = null; });
 }
+// a drag in progress holds changes no write has yet: a switch waits for it
+async function afterDrag() { while (drag) await new Promise(r => setTimeout(r, 150)); }
 async function followState() {
   let st;
   try { st = await readState(); } catch (err) { return; }
   const p = st.path;
   if (typeof p !== "string" || !p || p === path) return;
+  await afterDrag();
   if (!(await saveNow()) || p === path) return; // this tree's changes first
   try { await openPath(p); } catch (err) { /* gone: this tree stays */ }
 }
 // this window's own choice of a tree: the one on screen is written first,
 // and stays when it cannot be
 async function savedFirst() {
+  await afterDrag();
   if (!(await saveNow())) throw new Error("the tree on screen is not saved yet (" + (note.replace(/^Couldn’t save: /, "") || "try again") + ")");
 }
 async function chooseTree(p) {
