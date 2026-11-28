@@ -313,9 +313,6 @@ body.mobile #status { padding-right: 8px; }
 .frow.sel { background: var(--hl); color: #fff; }
 .frow.sel .fm { color: #fff; }
 .frow.muted { color: #777; }
-#ask { width: 360px; }
-#ask .body { display: flex; gap: 12px; }
-#ask .body svg { flex: none; }
 #edlg { width: 340px; }
 #elist { height: 170px; margin-bottom: 8px; padding: 4px 0; }
 .erow { display: flex; align-items: center; gap: 6px; padding: 2px 6px; }
@@ -330,7 +327,6 @@ body.mobile #status { padding-right: 8px; }
   <button class="ghost glyph" id="b-toc" title="Show or hide the list of techs" aria-label="List of techs"><span class="g"></span></button>
   <button class="ghost fw" id="b-new" title="New tree"><span class="g"></span><span class="w">New</span></button>
   <button class="ghost fw" id="b-open" title="Open a tree"><span class="g"></span><span class="w">Open…</span></button>
-  <button class="ghost fw" id="b-save" title="Save the tree"><span class="g"></span><span class="w">Save</span></button>
   <button class="ghost" id="b-saveas"><span class="w">Save As…</span></button>
   <button class="ghost fw" id="b-undo" disabled><span class="g"></span><span class="w">Undo</span></button>
   <button class="ghost fw" id="b-redo" disabled><span class="g"></span><span class="w">Redo</span></button>
@@ -427,23 +423,11 @@ body.mobile #status { padding-right: 8px; }
     <h2 id="fdlg-title">Save Tech Tree</h2>
     <div class="dlg-note">Workspace:Tech Trees</div>
     <div class="listbox" id="flist"></div>
-    <div class="dlg-row" id="fdlg-namerow"><label for="fdlg-name">Save as:</label><input type="text" id="fdlg-name" autocomplete="off" spellcheck="false"></div>
+    <div class="dlg-row" id="fdlg-namerow"><label for="fdlg-name" id="fdlg-namelab">Save as:</label><input type="text" id="fdlg-name" autocomplete="off" spellcheck="false"></div>
     <div class="dlg-err" id="fdlg-err"></div>
     <div class="btns">
       <button class="ghost" id="fdlg-cancel">Cancel</button>
       <button class="ghost default" id="fdlg-ok">Save</button>
-    </div>
-  </div>
-</div>
-
-<!-- Save changes before the tree goes away? -->
-<div id="ask-wrap" class="veil">
-  <div id="ask" class="dlg" role="dialog" aria-modal="true" tabindex="-1">
-    <div class="body"><span id="ask-ico"></span><p id="ask-text"></p></div>
-    <div class="btns">
-      <button class="ghost left" id="ask-no">Don’t Save</button>
-      <button class="ghost" id="ask-cancel">Cancel</button>
-      <button class="ghost default" id="ask-yes">Save</button>
     </div>
   </div>
 </div>
@@ -1711,7 +1695,8 @@ function iconSvg(key, size) {
 // eras are the list's folders, in order.
 let doc = null;
 let path = null;        // the Workspace file it was opened from or saved to
-let savedJSON = "";     // the file as last opened or saved
+let savedJSON = "";     // the tree as this window last read or wrote its file
+let diskText = null;    // the file's bytes then (null: not known, or no file)
 let sel = null;         // the selected tech's id
 let selEra = null;      // or the selected era's, in the list
 let tool = "arrow";
@@ -2379,7 +2364,7 @@ function drawStatus() {
   $("#st-hint").textContent = hint || TOOL_HINT[tool];
   const r = $("#st-right");
   r.classList.toggle("err", /^Couldn/.test(note));
-  r.textContent = note || (isDirty() ? "Edited" : path ? "Saved" : "Not saved yet");
+  r.textContent = note || (saveP || isDirty() ? "Saving…" : path ? "Saved" : "");
 }
 let titleSaid = null;
 function sayTitle() {
@@ -2403,6 +2388,11 @@ function render(full) {
   drawPaper(); drawList(); drawInsp(); drawNav(); drawStatus(); sayTitle();
   scrollFlags(view);
   keepDraftSoon();
+  autosave();
+  // the frame's name outlives a reload of the frame, and a new window's is
+  // empty: the next load knows that it is a reload, and of which tree
+  const wn = "techtrees:" + (path || "");
+  if (window.name !== wn) window.name = wn;
 }
 
 // ---- scroll bars: OS 9's end merges need the desk's flags ----------------
@@ -2606,7 +2596,7 @@ document.addEventListener("keydown", e => {
   }
   const typing = (e.target instanceof HTMLInputElement && e.target.type !== "checkbox") || e.target instanceof HTMLTextAreaElement;
   const mod = e.metaKey || e.ctrlKey;
-  if (mod && !e.altKey && e.key.toLowerCase() === "s") { e.preventDefault(); save(); return; }
+  if (mod && !e.altKey && e.key.toLowerCase() === "s") { e.preventDefault(); saveNow(); return; }
   if (typing) {
     if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); e.target.blur(); view.focus({ preventScroll: true }); }
     return;
@@ -3139,22 +3129,23 @@ async function api(url, opts = {}) {
 const encPath = p => p.split("/").map(encodeURIComponent).join("/");
 const wsUrl = p => "/v1/workspace/" + encPath(p);
 async function readTree(p) {
-  const r = await api(wsUrl(p));
+  const r = await api(wsUrl(p), { cache: "no-store" });
   if (r.status === 404) throw new Error("the file is gone");
+  const text = await r.text();
   let d;
-  try { d = JSON.parse(await r.text()); } catch (err) { throw new Error("the file is not JSON"); }
-  return normalize(d);
+  try { d = JSON.parse(text); } catch (err) { throw new Error("the file is not JSON"); }
+  return { doc: normalize(d), text };
 }
 // a tree read from a file replaces the one on screen; nothing changes when
 // the read fails
 async function openPath(p, view0) {
-  const d = await readTree(p);
+  const { doc: d, text } = await readTree(p);
   setDoc(d, p, view0);
+  diskText = text;
 }
 function setDoc(d, p, view0) {
   doc = d; path = p;
-  // the file as saved: what a kept draft says it was, else this tree
-  savedJSON = (view0 && view0.saved) || serialize(doc);
+  savedJSON = serialize(doc);
   undoStack.length = 0; redoStack.length = 0;
   lastEdit = { key: null, at: 0 };
   sel = view0 && view0.sel && byId(view0.sel) ? view0.sel : null;
@@ -3169,59 +3160,247 @@ function setDoc(d, p, view0) {
   drawNavView();
   keepDraft();
 }
-async function writeTree(p) {
-  doc.title = fileStem(p);
-  const body = serialize(doc);
-  note = "Saving…"; drawStatus();
-  try {
-    await api(wsUrl(p), { method: "PUT", body, headers: { "Content-Type": "application/json" } });
-  } catch (err) {
-    note = "Couldn’t save: " + err.message; drawStatus();
-    throw err;
+async function putTree(p, body, signal) {
+  await api(wsUrl(p), { method: "PUT", body, signal, headers: { "Content-Type": "application/json" } });
+}
+// New and Save As…: the tree d into file p, under the file's name
+async function writeTree(p, d) {
+  d.title = fileStem(p);
+  const body = serialize(d);
+  await putTree(p, body);
+  return body;
+}
+// a name in the folder that no tree has yet: "World", "World 2", …
+async function freeFile(stem) {
+  const taken = new Set((await listTrees()).map(e => e.name.toLowerCase()));
+  const base = cleanName(stem).replace(/\.json$/i, "") || "Untitled";
+  for (let i = 1; ; i++) {
+    const n = (i === 1 ? base : base + " " + i) + ".json";
+    if (!taken.has(n.toLowerCase())) return n;
   }
-  path = p; savedJSON = body; note = "";
-  render();
-  keepDraft();
 }
-async function save() {
-  if (!path) return openFileDlg("save");
-  try { await writeTree(path); return true; } catch (err) { return false; }
+
+// ---- autosave ----------------------------------------------------------------------
+// Every change goes to the tree's Workspace file by itself, 0.8 s after the
+// last one, one write at a time; Control-S writes at once. Before it writes,
+// the window reads the file: if another window (another browser, a peer)
+// changed it since this one last saw it, the two trees are merged tech by
+// tech (merge3), so neither loses work. A tree with no file yet (the example)
+// gets one on its first change. Reading a file, following another window and
+// loading never write. The status line says Saving… or Saved.
+const SAVE_DELAY = 800;
+let saveTimer = 0, saveP = null, saveAgain = false, saveCtl = null, retryTimer = 0;
+let pendingBody = null;  // the tree the timer will write
+let checkAgain = false;  // the file changed elsewhere while this window was writing
+function autosave() {
+  if (!doc) return;
+  const body = serialize(doc);
+  if (body === savedJSON) { pendingBody = null; return; }
+  if (body === pendingBody) return;
+  pendingBody = body;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { saveTimer = 0; saveNow(); }, SAVE_DELAY);
 }
-// before the tree on screen goes away: Save, Don't Save or Cancel
-function askSave(words) {
-  if (!isDirty()) return Promise.resolve(true);
-  return new Promise(res => {
-    $("#ask-text").textContent = `Save changes to “${docName()}” ${words}?`;
-    $("#ask-ico").innerHTML = iconSvg("bulb", 32);
-    const wrap = $("#ask-wrap");
-    wrap.classList.add("on");
-    $("#ask-yes").focus();
-    const done = async v => {
-      wrap.classList.remove("on");
-      $("#ask-yes").onclick = $("#ask-no").onclick = $("#ask-cancel").onclick = null;
-      $("#ask").onkeydown = null;
-      if (v === "yes") res(await save());
-      else res(v === "no");
-    };
-    $("#ask-yes").onclick = () => done("yes");
-    $("#ask-no").onclick = () => done("no");
-    $("#ask-cancel").onclick = () => done("cancel");
-    $("#ask").onkeydown = e => {
-      e.stopPropagation();
-      if (e.key === "Escape") done("cancel");
-      else if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement && e.target !== $("#ask-yes"))) { e.preventDefault(); done("yes"); }
-    };
+function saveNow() {
+  clearTimeout(saveTimer); saveTimer = 0;
+  if (!doc) return Promise.resolve(true); // the page is still loading
+  if (saveP) { saveAgain = true; return saveP; }
+  saveP = (async () => {
+    let ok = true;
+    do { saveAgain = false; ok = await saveOnce(); } while (saveAgain && ok);
+    return ok;
+  })();
+  saveP.finally(() => {
+    saveP = null;
+    render();
+    keepDraft();
+    if (checkAgain) { checkAgain = false; remoteCheck(); }
   });
+  return saveP;
 }
-$("#b-new").addEventListener("click", async () => {
-  if (!(await askSave("before you start a new tree"))) return;
-  setDoc(blankTree(), null);
-});
-$("#b-open").addEventListener("click", async () => {
-  if (!(await askSave("before you open another tree"))) return;
-  openFileDlg("open");
-});
-$("#b-save").addEventListener("click", () => save());
+async function saveOnce() {
+  if (!doc || !isDirty()) return true;
+  if (drag) { pendingBody = null; autosave(); return true; } // after the drag
+  clearTimeout(retryTimer); retryTimer = 0;
+  drawStatus();
+  let p = path;
+  const made = !p;
+  try {
+    if (made) p = WS_DIR + "/" + await freeFile(docName());
+    // the file as it is now
+    const r = await api(wsUrl(p), { cache: "no-store" });
+    let text = null, remote = null;
+    if (r.status !== 404) {
+      text = await r.text();
+      if (made) throw new Error("the name was taken meanwhile");
+      if (text !== diskText) { try { remote = normalize(JSON.parse(text)); } catch (err) { remote = null; } }
+    }
+    if (p !== (path || p)) return true; // another tree was opened meanwhile
+    // changed elsewhere since this window last saw it: both trees in one
+    const base = savedJSON ? JSON.parse(savedJSON) : null;
+    if (remote && !(base && sameTree(remote, base))) {
+      doc = merge3(base, doc, remote);
+      undoStack.length = 0; redoStack.length = 0;
+      lastEdit = { key: null, at: 0 };
+      if (sel && !byId(sel)) sel = null;
+      if (selEra && !eraOf(selEra)) selEra = null;
+      say("A change made elsewhere is in the tree too.");
+    }
+    if (made) doc.title = fileStem(p);
+    const body = serialize(doc);
+    if (body !== text) {
+      saveCtl = new AbortController();
+      await putTree(p, body, saveCtl.signal);
+    }
+    diskText = body; savedJSON = body; pendingBody = null;
+    // a new tree's first file: the open tree everywhere
+    if (made) { path = p; writeState(p); }
+    note = "";
+    return true;
+  } catch (err) {
+    if (err.name === "AbortError") return false;
+    note = "Couldn’t save: " + err.message;
+    // try again in a while: the daemon may be away (a restart, no network)
+    pendingBody = null;
+    retryTimer = setTimeout(() => { retryTimer = 0; autosave(); }, 10000);
+    return false;
+  } finally {
+    saveCtl = null;
+  }
+}
+// The file changed elsewhere (another window wrote it), or the desk lost
+// touch with the daemon for a while: show the file as it is. With changes of
+// its own not yet written, the window leaves it to the next write, which
+// merges.
+async function remoteCheck() {
+  if (!path || !doc) return;
+  if (saveP || isDirty()) { checkAgain = true; return; }
+  const p = path;
+  let r, text;
+  try {
+    r = await api(wsUrl(p), { cache: "no-store" });
+    if (r.status === 404) {
+      if (p === path && diskText !== null) { diskText = null; note = "The file was deleted elsewhere: a change writes it again"; drawStatus(); }
+      return;
+    }
+    text = await r.text();
+  } catch (err) { return; }
+  if (p !== path || text === diskText) return;
+  let remote;
+  try { remote = normalize(JSON.parse(text)); } catch (err) { return; }
+  if (saveP || isDirty()) { checkAgain = true; return; }
+  diskText = text;
+  if (sameTree(remote, JSON.parse(savedJSON))) return;
+  setDoc(remote, p, viewNow());
+  diskText = text;
+}
+const viewNow = () => ({ sel, selEra, sx: view.scrollLeft, sy: view.scrollTop, folded: [...folded] });
+
+// ---- three trees in one ----------------------------------------------------------
+// base: the file as this window last saw it; local: the tree on screen;
+// remote: the file as another window left it. Each era, tech and link comes
+// from the side that changed it since base, this window's when both did; one
+// deleted on a side and not changed on the other goes. The order of the eras
+// and techs is this window's where it moved them, else the file's, with what
+// the other side added after the item it followed there.
+const canon = x => JSON.stringify(x, (k, v) => v && typeof v === "object" && !Array.isArray(v)
+  ? Object.fromEntries(Object.keys(v).sort().map(key => [key, v[key]])) : v);
+const sameTree = (a, b) => canon(a) === canon(b);
+function merge3(base, local, remote) {
+  base = base || { eras: [], nodes: [], links: [] };
+  const arr = (d, k) => Array.isArray(d[k]) ? d[k] : [];
+  const pick = (b, l, r) => canon(l) === canon(b) ? r : l;
+  const weave = (main, other) => {
+    const out = main.slice();
+    other.forEach((id, i) => {
+      if (out.includes(id)) return;
+      out.splice(i ? out.indexOf(other[i - 1]) + 1 : 0, 0, id);
+    });
+    return out;
+  };
+  const list = k => {
+    const [b, l, r] = [arr(base, k), arr(local, k), arr(remote, k)];
+    const B = new Map(b.map(x => [x.id, x])), L = new Map(l.map(x => [x.id, x])), R = new Map(r.map(x => [x.id, x]));
+    const ids = a => a.map(x => x.id);
+    const moved = canon(ids(l).filter(id => B.has(id))) !== canon(ids(b).filter(id => L.has(id)));
+    const order = moved ? weave(ids(l), ids(r)) : weave(ids(r), ids(l));
+    const out = [];
+    for (const id of new Set(order)) { const v = pick(B.get(id), L.get(id), R.get(id)); if (v) out.push(v); }
+    return out;
+  };
+  const out = {};
+  for (const k of new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(remote)])) {
+    if (k === "eras" || k === "nodes" || k === "links") continue;
+    const v = pick(base[k], local[k], remote[k]);
+    if (v !== undefined) out[k] = v;
+  }
+  out.eras = list("eras");
+  out.nodes = list("nodes");
+  const key = x => x.from + "\n" + x.to;
+  const Bk = new Set(arr(base, "links").map(key)), Lk = new Map(arr(local, "links").map(x => [key(x), x])), Rk = new Map(arr(remote, "links").map(x => [key(x), x]));
+  out.links = [];
+  for (const [k, x] of Rk) if (Lk.has(k) || !Bk.has(k)) out.links.push(Lk.get(k) || x);
+  for (const [k, x] of Lk) if (!Rk.has(k) && !Bk.has(k)) out.links.push(x);
+  // a tech whose era went goes to the first era; a link to a tech that went goes
+  if (!out.eras.length) out.eras = arr(local, "eras").length ? arr(local, "eras") : arr(remote, "eras");
+  const eraIds = new Set(out.eras.map(e => e.id)), nodeIds = new Set(out.nodes.map(n => n.id));
+  out.nodes = out.nodes.map(n => eraIds.has(n.era) || !out.eras.length ? n : { ...n, era: out.eras[0].id });
+  out.links = out.links.filter(x => nodeIds.has(x.from) && nodeIds.has(x.to));
+  return normalize(out);
+}
+
+// ---- which tree is open: the same in every browser -------------------------------
+// state.json in the app's data names the tree open last. Open…, New, Save
+// As…, a file opened from the Finder and the first file of a new tree write
+// it; loading or following never does. A window follows a change made
+// elsewhere, after its own changes are written. The selection, the scroll,
+// the folded eras and the panels stay this browser's.
+const STATE_URL = "/v1/apps/Tech%20Trees/data/state.json";
+let stateDoc = {}, stateLoaded = false, stateP = null, stateAgain = false, lastSeq = 0;
+const nextSeq = () => (lastSeq = Math.max(Date.now(), lastSeq + 1));
+async function readState() {
+  const r = await api(STATE_URL, { cache: "no-store" });
+  let d = {};
+  if (r.status !== 404) { try { d = await r.json(); } catch (err) { d = {}; } }
+  stateDoc = d && typeof d === "object" && !Array.isArray(d) ? d : {};
+  stateLoaded = true;
+  return stateDoc;
+}
+function writeState(p) {
+  if (!stateLoaded || !p) return; // not read yet: writing could undo another browser's choice
+  stateDoc = { ...stateDoc, path: p, updated: Date.now() };
+  if (stateP) { stateAgain = true; return; }
+  stateP = (async () => {
+    do {
+      stateAgain = false;
+      const body = JSON.stringify(stateDoc), seq = nextSeq();
+      try { await api(STATE_URL, { method: "PUT", body, headers: { "Content-Type": "application/json", "X-Exe-Seq": String(seq) } }); }
+      catch (err) { /* the next choice writes it */ }
+    } while (stateAgain);
+  })();
+  stateP.finally(() => { stateP = null; });
+}
+async function followState() {
+  let st;
+  try { st = await readState(); } catch (err) { return; }
+  const p = st.path;
+  if (typeof p !== "string" || !p || p === path) return;
+  if (!(await saveNow()) || p === path) return; // this tree's changes first
+  try { await openPath(p); } catch (err) { /* gone: this tree stays */ }
+}
+// this window's own choice of a tree: the one on screen is written first,
+// and stays when it cannot be
+async function savedFirst() {
+  if (!(await saveNow())) throw new Error("the tree on screen is not saved yet (" + (note.replace(/^Couldn’t save: /, "") || "try again") + ")");
+}
+async function chooseTree(p) {
+  await savedFirst();
+  await openPath(p);
+  writeState(p);
+}
+
+$("#b-new").addEventListener("click", () => openFileDlg("new"));
+$("#b-open").addEventListener("click", () => openFileDlg("open"));
 $("#b-saveas").addEventListener("click", () => openFileDlg("save"));
 $("#b-undo").addEventListener("click", () => undo());
 $("#b-redo").addEventListener("click", () => redo());
@@ -3327,10 +3506,13 @@ async function listTrees() {
   const data = await r.json();
   return (data.entries || []).filter(e => !e.dir && /\.json$/i.test(e.name)).sort((a, b) => a.name.localeCompare(b.name));
 }
+// the dialog's three uses: Open… picks a tree; Save As… and New name one
+// (Save As… writes this tree there, New an empty one) and it becomes the
+// tree that is open
 function syncOk() {
-  if (fmode === "save") {
+  if (fmode === "save" || fmode === "new") {
     const n = cleanName(fname.value);
-    fok.textContent = fentries.some(e => e.name === n) ? "Replace" : "Save";
+    fok.textContent = fentries.some(e => e.name === n) ? "Replace" : fmode === "new" ? "Create" : "Save";
     fok.disabled = fbusy || !n;
   } else {
     fok.textContent = "Open";
@@ -3340,7 +3522,7 @@ function syncOk() {
 function selectFile(name) {
   fsel = name;
   for (const r of flist.querySelectorAll(".frow")) r.classList.toggle("sel", r.dataset.name === name);
-  if (fmode === "save" && name) fname.value = name;
+  if (fmode !== "open" && name) fname.value = name;
   syncOk();
 }
 function drawFiles() {
@@ -3366,22 +3548,30 @@ function openFileDlg(mode) {
     fdone = res;
     fmode = mode; fsel = null; fentries = []; fbusy = false;
     ferr.textContent = "";
-    $("#fdlg-title").textContent = mode === "save" ? "Save Tech Tree" : "Open Tech Tree";
-    $("#fdlg-namerow").hidden = mode !== "save";
-    fname.value = mode === "save" ? docName() + ".json" : "";
+    $("#fdlg-title").textContent = mode === "save" ? "Save Tech Tree" : mode === "new" ? "New Tech Tree" : "Open Tech Tree";
+    $("#fdlg-namerow").hidden = mode === "open";
+    $("#fdlg-namelab").textContent = mode === "new" ? "Name:" : "Save as:";
+    fname.value = mode === "save" ? docName() + ".json" : mode === "new" ? "Untitled.json" : "";
     flist.replaceChildren();
     syncOk();
     fwrap.classList.add("on");
-    if (mode === "save") { fname.focus(); fname.setSelectionRange(0, fname.value.replace(/\.json$/i, "").length); }
+    const pick = () => { fname.focus(); fname.setSelectionRange(0, fname.value.replace(/\.json$/i, "").length); };
+    if (mode !== "open") pick();
     else $("#fdlg").focus();
     try { fentries = await listTrees(); }
     catch (err) { ferr.textContent = "Couldn’t list the folder: " + err.message; }
     if (fmode !== mode) return;
     drawFiles();
-    if (mode === "save") {
+    if (mode === "new" && fname.value === "Untitled.json" && fentries.some(e => e.name === "Untitled.json")) {
+      // a name no tree has, while nothing is typed
+      const taken = new Set(fentries.map(e => e.name.toLowerCase()));
+      let i = 2; while (taken.has(`untitled ${i}.json`)) i++;
+      fname.value = `Untitled ${i}.json`;
+      if (document.activeElement === fname) pick();
+    } else if (mode === "save") {
       const n = cleanName(fname.value);
       if (fentries.some(e => e.name === n)) selectFile(n);
-    } else if (path && fentries.some(e => WS_DIR + "/" + e.name === path)) selectFile(path.split("/").pop());
+    } else if (mode === "open" && path && fentries.some(e => WS_DIR + "/" + e.name === path)) selectFile(path.split("/").pop());
     syncOk();
   });
 }
@@ -3394,18 +3584,29 @@ function closeFileDlg(ok) {
 }
 async function fdlgOk() {
   if (fok.disabled || fbusy) return;
-  const name = fmode === "save" ? cleanName(fname.value) : fsel;
+  const name = fmode === "open" ? fsel : cleanName(fname.value);
   if (!name) return;
+  const p = WS_DIR + "/" + name;
   fbusy = true; syncOk(); ferr.textContent = "";
   try {
-    if (fmode === "save") await writeTree(WS_DIR + "/" + name);
-    else await openPath(WS_DIR + "/" + name);
+    if (fmode === "save") {
+      // this tree under another name: the file it had keeps what was written there
+      await savedFirst();
+      const d = JSON.parse(serialize(doc)), body = await writeTree(p, d);
+      doc.title = d.title; path = p; savedJSON = diskText = body; note = "";
+      render(); keepDraft();
+      writeState(p);
+    } else if (fmode === "new") {
+      await savedFirst();
+      const d = blankTree(), body = await writeTree(p, d);
+      setDoc(d, p); diskText = body;
+      writeState(p);
+    } else await chooseTree(p);
     fbusy = false;
     closeFileDlg(true);
     return;
   } catch (err) {
-    ferr.textContent = (fmode === "save" ? "Couldn’t save: " : "Couldn’t open: ") + err.message;
-    if (fmode === "save") { note = ""; drawStatus(); }
+    ferr.textContent = (fmode === "open" ? "Couldn’t open: " : fmode === "new" ? "Couldn’t make it: " : "Couldn’t save: ") + err.message;
   }
   fbusy = false; syncOk();
   // the button went dim while it worked: the keyboard goes back to the dialog
@@ -3427,10 +3628,12 @@ $("#fdlg").addEventListener("keydown", e => {
   }
 });
 
-// ---- the unsaved tree, kept on this device ---------------------------------
-// The desk reloads a window when the app's files change, and a closed
-// window can be reloaded too: the tree on screen, saved or not, is kept in
-// the page's storage and comes back on the next load.
+// ---- this browser's copy ------------------------------------------------------------
+// The tree on screen is kept in the page's storage too, with the view (the
+// selection, the scroll, the folded eras), which stays this browser's. A
+// change not in the file yet (no network, the page went away mid-write)
+// comes back on the next load and goes into the file then (rescueDraft).
+// An older Tech Trees kept every change here until Save: its copy is v 1.
 let draftTimer = 0;
 function keepDraft() {
   clearTimeout(draftTimer); draftTimer = 0;
@@ -3438,18 +3641,55 @@ function keepDraft() {
   const dirty = isDirty();
   try {
     localStorage.setItem(KEY + "draft", JSON.stringify({
-      v: 1, path, dirty, doc: dirty || !path ? doc : null, saved: dirty ? savedJSON : null,
+      v: 2, path, dirty, doc: dirty || !path ? doc : null, saved: dirty ? savedJSON : null,
       sel, selEra, sx: view.scrollLeft, sy: view.scrollTop, folded: [...folded], sortBy, at: Date.now(),
     }));
   } catch (err) { /* storage full or off: the tree stays on screen */ }
 }
 function keepDraftSoon() { if (!draftTimer) draftTimer = setTimeout(keepDraft, 400); }
 function readDraft() {
-  try { const d = JSON.parse(localStorage.getItem(KEY + "draft") || "null"); return d && d.v === 1 ? d : null; }
+  try { const d = JSON.parse(localStorage.getItem(KEY + "draft") || "null"); return d && (d.v === 1 || d.v === 2) ? d : null; }
   catch (err) { return null; }
 }
-window.addEventListener("pagehide", keepDraft);
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") keepDraft(); });
+// A kept tree with changes its file lacks. They go into the file when the
+// file is as the copy found it. When the file moved on since, a v 2 copy (a
+// write that did not arrive) is merged into it; a v 1 copy may be days old,
+// so it goes to a file of its own beside it, and the old copy stays in the
+// page's storage (draft.v1). A tree that never had a file gets one.
+async function rescueDraft(d) {
+  if (d.v === 1) { try { if (!localStorage.getItem(KEY + "draft.v1")) localStorage.setItem(KEY + "draft.v1", JSON.stringify(d)); } catch (err) {} }
+  let local;
+  try { local = normalize(d.doc); } catch (err) { return null; }
+  if (!d.path) {
+    const p = WS_DIR + "/" + await freeFile(local.title || "Untitled");
+    await writeTree(p, local);
+    return { path: p, note: `The tree not saved before is now “${fileStem(p)}”` };
+  }
+  const r = await api(wsUrl(d.path), { cache: "no-store" });
+  if (r.status === 404) { await putTree(d.path, serialize(local)); return { path: d.path }; }
+  let remote = null, base = null;
+  try { remote = normalize(JSON.parse(await r.text())); } catch (err) { remote = null; }
+  if (remote && sameTree(remote, local)) return { path: d.path };
+  try { base = d.saved ? JSON.parse(d.saved) : null; } catch (err) { base = null; }
+  if (remote && base && sameTree(remote, base)) { await putTree(d.path, serialize(local)); return { path: d.path }; }
+  if (d.v === 2 && remote) { await putTree(d.path, serialize(merge3(base, local, remote))); return { path: d.path }; }
+  const p = WS_DIR + "/" + await freeFile(fileStem(d.path) + " (not saved before)");
+  await writeTree(p, local);
+  return { path: d.path, note: `Changes not saved before are in “${fileStem(p)}”` };
+}
+// The page is going (the desk reloads it, the tab closes): what is not in
+// the file yet goes with keepalive, which outlives the page, and the copy
+// here covers a write that does not arrive.
+function flushOut() {
+  keepDraft();
+  if (!doc || !path || !isDirty()) return;
+  if (saveCtl) saveCtl.abort();
+  const headers = { "Content-Type": "application/json", "X-Exe-Client": CLIENT };
+  if (TOKEN) headers.Authorization = "Bearer " + TOKEN;
+  try { fetch(wsUrl(path), { method: "PUT", body: serialize(doc), headers, keepalive: true }).catch(() => {}); } catch (err) {}
+}
+window.addEventListener("pagehide", flushOut);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") { keepDraft(); saveNow(); } });
 
 // ---- the panels: the list, the Inspector, the Navigator ---------------------
 const NARROW_AT = 720;
@@ -3538,7 +3778,7 @@ window.addEventListener("resize", () => {
 });
 
 // ---- the bar's glyphs ----------------------------------------------------------
-for (const [id, k] of [["#b-toc", "toc"], ["#b-insp", "insp"], ["#b-nav", "nav"], ["#b-new", "new"], ["#b-open", "open"], ["#b-save", "save"], ["#b-undo", "undo"], ["#b-redo", "redo"], ["#b-layout", "layout"]])
+for (const [id, k] of [["#b-toc", "toc"], ["#b-insp", "insp"], ["#b-nav", "nav"], ["#b-new", "new"], ["#b-open", "open"], ["#b-undo", "undo"], ["#b-redo", "redo"], ["#b-layout", "layout"]])
   $(id + " .g").innerHTML = glyph(ART[k]);
 
 // ---- desktop window plumbing (the same bridge as the other apps) -----------------
@@ -3565,23 +3805,19 @@ grow.addEventListener("pointerdown", e => {
 window.addEventListener("message", async e => {
   if (e.origin !== location.origin || !e.data || typeof e.data.exe !== "string") return;
   const m = e.data;
-  if (m.exe === "hide") keepDraft();
+  if (m.exe === "hide") { keepDraft(); saveNow(); }
+  else if (!started) return;
   else if (m.exe === "open" && typeof m.path === "string") {
+    // a tree opened from the Finder
     if (m.path === path) return;
-    if (!(await askSave("before you open another tree"))) return;
-    try { await openPath(m.path); } catch (err) { note = "Couldn’t open: " + err.message; drawStatus(); }
-  } else if (m.exe === "workspace-changed" && path && m.path === path && m.client !== CLIENT) {
-    // the file changed somewhere else: show it, unless this window has
-    // changes of its own to save
-    if (m.deleted) { note = "The file is gone: Save writes it again"; savedJSON = ""; drawStatus(); keepDraft(); }
-    else if (!isDirty()) {
-      try { const d = await readTree(path); const v = { sel, selEra, sx: view.scrollLeft, sy: view.scrollTop, folded: [...folded] }; setDoc(d, path, v); }
-      catch (err) { /* keep what is on screen */ }
-    } else { note = "Changed elsewhere: Save replaces it"; drawStatus(); }
-  }
+    try { await chooseTree(m.path); } catch (err) { note = "Couldn’t open: " + err.message; drawStatus(); }
+  } else if (m.exe === "workspace-changed" && path && m.path === path && m.client !== CLIENT) remoteCheck();
+  else if (m.exe === "data-changed" && m.path === "state.json" && m.client !== CLIENT) followState();
+  else if (m.exe === "data-resync") { await followState(); remoteCheck(); }
 });
 
 // ---- go --------------------------------------------------------------------------
+let started = false;
 (async () => {
   document.body.classList.toggle("ai-on", !!(await aiModel()));
   narrowCheck();
@@ -3593,22 +3829,51 @@ window.addEventListener("message", async e => {
   setTool("arrow");
   const d = readDraft(), arg = Q.get("path");
   if (d && d.sortBy) sortBy = d.sortBy;
-  const fromDraft = x => { try { setDoc(normalize(x.doc), x.path || null, { ...x, saved: x.saved }); return true; } catch (err) { return false; } };
   const example = async () => {
     try { const r = await fetch("example.json"); setDoc(normalize(await r.json()), null); }
     catch (err) { setDoc(blankTree(), null); }
   };
-  if (arg) {
-    if (d && d.path === arg && d.dirty && fromDraft(d)) return;
-    try { await openPath(arg); return; } catch (err) { note = "Couldn’t open " + arg + ": " + err.message; }
+  // the desk reloaded this window (an update): the args it gives are the
+  // ones the window was first opened with, maybe a tree left since
+  const was = window.name.startsWith("techtrees:") ? window.name.slice(10) : null;
+  // the tree open last, in any browser
+  let st = null, stMissing = false;
+  try { st = await readState(); stMissing = !st.path; } catch (err) { /* not read: nothing writes it */ }
+  let rescued = null;
+  if (d && d.dirty && d.doc) {
+    try { rescued = await rescueDraft(d); }
+    catch (err) {
+      // the daemon did not answer: the copy stays on screen, and the next
+      // write puts it in the file
+      try {
+        setDoc(normalize(d.doc), d.path || null, d);
+        savedJSON = d.saved || ""; diskText = null;
+        note = "Couldn’t save: " + err.message;
+        render();
+        started = true;
+        return;
+      } catch (err2) { rescued = null; }
+    }
   }
-  if (d) {
-    if ((d.dirty || !d.path) && d.doc && fromDraft(d)) return;
-    if (d.path) { try { await openPath(d.path, d); return; } catch (err) { /* gone: start afresh */ } }
+  let want = null, chosen = false;
+  if (arg && !(was !== null && was !== arg)) { want = arg; chosen = was === null; }
+  else if (st && typeof st.path === "string" && st.path) want = st.path;
+  else if (rescued && rescued.path) want = rescued.path;
+  else if (d && d.path) want = d.path;
+  if (want) {
+    try {
+      await openPath(want, d && d.path === want ? d : null);
+      // a tree opened from the Finder, or the first tree this node remembers
+      if (chosen ? !st || st.path !== want : stMissing) writeState(want);
+      if (rescued && rescued.note) { note = rescued.note; drawStatus(); }
+      started = true;
+      return;
+    } catch (err) { note = "Couldn’t open " + fileStem(want) + ": " + err.message; }
   }
   const n = note;
   await example();
   if (n) { note = n; drawStatus(); }
+  started = true;
 })();
 </script>
 </body>

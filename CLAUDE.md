@@ -772,10 +772,41 @@ days.
   takes the lane above or under that tile; a tech's way out and each trunk
   take lanes no other uses; links into a tech to the left go out and round.
   Every change goes through `change()` (an undo step; typing into one field
-  is one step) and the whole page redraws. The tree on screen, saved or
-  not, is kept in `localStorage` (`exe.techtrees.draft`) and comes back on
-  the next load, since the desk reloads app windows on an update; a clean
-  tree with a file is read from the file again. The corner where the
+  is one step) and the whole page redraws. A tree saves by itself (Livid,
+  2026-11-28: "should auto save and sync states across browsers"): `render()`
+  calls `autosave()`, which writes 0.8 s after the content last changed,
+  one write at a time (`saveNow`, `saveOnce`), never during a drag, and
+  retries after 10 s when the daemon does not answer. The Workspace PUT has
+  no seq or conditional check, so each write first reads the file: when it
+  is not what this window last saw (`diskText`, `savedJSON`), `merge3(base,
+  local, remote)` merges by id (eras and techs by `id`, links by from/to;
+  the side that changed an item since base wins, this window's when both
+  did; order from the side that moved things, with the other's additions
+  woven in) and the undo stack is cleared. Two writes landing in the same
+  few milliseconds can still lose one; that needs a conditional write in
+  the daemon. `workspace-changed` from another client and `data-resync`
+  reread the file (`remoteCheck`); a window with changes not yet written
+  leaves that to its write. A tree with no file (the example) gets one,
+  under a free name (`freeFile`), on its first change. There is no Save:
+  New asks for a name and writes an empty tree at once, Save As… writes a
+  copy and goes on in it, Control-S writes now; a switch of tree waits for
+  the tree on screen to be written (`savedFirst`). Which tree is open is
+  `state.json` in the app's data (`{path, updated}`, under the storage
+  contract), written by Open…, New, Save As…, a Finder open and a new
+  tree's first file, never by a load or a follow; when it is missing the
+  first browser to load names its tree. Another window follows a change
+  to it (`data-changed`, `followState`) after its own changes are
+  written. The view (selection, scroll, folded eras, panels) stays the
+  browser's, in `localStorage` (`exe.techtrees.draft`, v 2), with the tree
+  while a write is out; `pagehide` sends what is not written with
+  `keepalive`. On load a copy with changes the file lacks goes in
+  (`rescueDraft`): straight when the file is as the copy found it, merged
+  for v 2, and for v 1 (the Tech Trees before autosave, which kept edits
+  there until Save) to `<name> (not saved before).json` beside it, the old
+  copy kept as `draft.v1`. The desk replays a window's first args when it
+  reloads the window for an update; `window.name` (`techtrees:<path>`)
+  survives that reload and is empty in a new window, so a reload keeps the
+  tree chosen since. The corner where the
   paper's two scroll bars meet is a blank arrow box (Internet Explorer 5.1
   on Mac OS 9 draws it so, its grow box a row lower in the status bar), a
   rule on `#view` beside mockup A's two `:corner-present` rules; the shared
@@ -786,9 +817,14 @@ days.
   file, eras, icons, folding, Navigator), `exe-techtrees-eras-test.js`
   (the template, columns, choosing, renaming, the right-click menu, + and −,
   undo), `exe-techtrees-files-test.js`
-  (New and its save prompt, double-click to place, Save As's Replace) and
-  `BUNDLE=<bundle> node exe-techtrees-reload-test.js` (an unsaved edit
-  survives the desk's reload of the window).
+  (New and its name, double-click to place, the file keeping up, Save As's
+  Replace), `exe-techtrees-sync-test.js` (two browsers' desks: an edit
+  crosses, idle windows write nothing, both sides' edits merge, an offline
+  window catches up, a switch is followed, old copies, one write a drag,
+  the pagehide write, a reload keeps the tree) and `SCRATCH_HOME=<home>
+  BUNDLE=<bundle> node exe-techtrees-reload-test.js` (an edit survives the
+  desk's reload of the window). Each test starts by deleting the scratch
+  home's `Tech Trees` trees and `state.json`.
   The clef-flash experiment (`autoIcon`): Ollama 0.35.1 or later with
   `clef-flash` pulled, reached through the daemon's service relay
   (`/v1/svc/ollama/api/tags`, `/v1/svc/ollama/v1/systemone`), so it is on

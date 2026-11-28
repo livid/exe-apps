@@ -104,11 +104,12 @@ each file lives in exe's `internal/peer/merge.go`.
   after it, move it or delete it (its techs go to the era above), or use +
   and − under the list. A new tree starts with Era I to Era IV, each a
   column on the paper; a tech placed in a column joins that era. Each tree
-  is a JSON file in the Workspace's `Tech Trees` folder (New, Open…, Save,
-  Save As…). Undo and Redo are buttons beside them, and Control-Z
+  is a JSON file in the Workspace's `Tech Trees` folder (New, Open…, Save
+  As…). Changes save by themselves, and every browser shows the same tree:
+  an edit in one appears in the others, and opening a tree in one opens it
+  in the others. Undo and Redo are buttons beside them, and Control-Z
   (Command-Z) and Control-Y. Auto Layout arranges every tech in columns by
-  era and by what each needs. A tree not saved yet is kept on the device, so
-  a reload loses nothing. An experiment: when the node's Ollama has
+  era and by what each needs. An experiment: when the node's Ollama has
   `clef-flash` (a decision model) and config.json's `services` names Ollama
   (`"ollama": "http://127.0.0.1:11434"`), a tech that still has the default
   picture gets one chosen by the model after the first edit of its name, and
